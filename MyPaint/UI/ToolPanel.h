@@ -4,7 +4,7 @@
 #include "Tools/Tool.h"
 
 // 창 위쪽의 도구 패널 (그림판 리본을 단순화). 버튼을 컨트롤로 만들지 않고 직접 그린다.
-//  [도구] [도형] [두께] [색 1/색 2/배경 | 팔레트 28색 | 색 편집]
+//  [도구 + 글꼴] [도형 아이콘] [스타일] [두께] [색 1/색 2/배경 | 팔레트 28색 | 색 편집]
 class CToolPanel : public CWnd
 {
 public:
@@ -22,6 +22,7 @@ public:
     std::function<void(ToolId)> onToolSelected;
     std::function<void()> onSettingsChanged;
     std::function<void()> onEditBackground; // "배경" 칸을 눌렀을 때
+    std::function<void(const CString&)> onHoverText; // 아이콘 위에 커서가 오면 이름 (상태 표시줄용)
 
 protected:
     afx_msg void OnPaint();
@@ -38,6 +39,9 @@ private:
     enum class ItemKind
     {
         Tool,
+        ShapeIcon, // 도형 (아이콘으로 표시하는 도구)
+        Style,     // 도형 스타일
+        Font,      // 텍스트 글꼴
         Width,
         ColorSlot,
         Palette,
@@ -63,6 +67,10 @@ private:
     int HitTest(CPoint pt) const;
     void Activate(const Item& item, MouseButton button);
     void EditColor(int slot);
+    void EditFont();
+    CString HoverText(const Item& item) const;
+    void DrawShapeGlyph(CDC& dc, ToolId tool, const CRect& rect) const;
+    void DrawStyleGlyph(CDC& dc, ShapeStyle style, const CRect& rect) const;
     void NotifySettingsChanged();
 
     void DrawItem(CDC& dc, const Item& item, bool hover) const;

@@ -127,6 +127,8 @@
     <ClInclude Include="Core\Dib.h" />
     <ClInclude Include="Core\Selection.h" />
     <ClInclude Include="Tools\SelectTool.h" />
+    <ClInclude Include="Tools\TextTool.h" />
+    <ClInclude Include="Utils\TextRenderer.h" />
     <ClInclude Include="Utils\Clipboard.h" />
     <ClInclude Include="Core\PaintDocument.h" />
     <ClInclude Include="Tools\BrushTool.h" />
@@ -156,6 +158,8 @@
     <ClCompile Include="Core\Dib.cpp" />
     <ClCompile Include="Core\Selection.cpp" />
     <ClCompile Include="Tools\SelectTool.cpp" />
+    <ClCompile Include="Tools\TextTool.cpp" />
+    <ClCompile Include="Utils\TextRenderer.cpp" />
     <ClCompile Include="Utils\Clipboard.cpp" />
     <ClCompile Include="Core\PaintDocument.cpp" />
     <ClCompile Include="Tools\BrushTool.cpp" />

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "UI/CanvasView.h"
 #include "Core/PaintDocument.h"
+#include "Utils/TextRenderer.h"
 
 #include <cmath>
 
@@ -22,6 +23,7 @@ namespace
     constexpr double kMaxZoom = 16.0;
     constexpr double kZoomLevels[] = { 0.125, 0.25, 0.5, 0.75, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0 };
     constexpr int kMaxCanvasDimension = 30000;
+    constexpr UINT kTextEditId = 100;
 
     bool IsShiftDown()
     {
@@ -90,18 +92,21 @@ BEGIN_MESSAGE_MAP(CCanvasView, CWnd)
     ON_WM_MOUSELEAVE()
     ON_WM_SETCURSOR()
     ON_WM_CAPTURECHANGED()
+    ON_EN_CHANGE(kTextEditId, &CCanvasView::OnTextChanged)
+    ON_WM_CTLCOLOR()
 END_MESSAGE_MAP()
 
 BOOL CCanvasView::Create(CWnd* parent, UINT id)
 {
     const CString className = AfxRegisterWndClass(0, ::LoadCursor(nullptr, IDC_ARROW), nullptr, nullptr);
-    return CWnd::CreateEx(0, className, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_HSCROLL | WS_VSCROLL,
+    return CWnd::CreateEx(0, className, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL,
                           CRect(0, 0, 0, 0), parent, id);
 }
 
 void CCanvasView::SetTool(ITool* tool)
 {
     CancelStroke();
+    CommitText();
     m_tool = tool;
 }
 
@@ -115,6 +120,7 @@ void CCanvasView::OnDocumentReset()
     }
     m_selection.Reset(); // 문서가 바뀌었으므로 기록 없이 버린다
     m_drawnSelection.SetRectEmpty();
+    DestroyTextEdit();
     UpdateScrollBars();
     Invalidate(FALSE);
 }
@@ -245,6 +251,7 @@ void CCanvasView::ScrollTo(CPoint position)
     if (position == m_scroll)
         return;
 
+    CommitText(); // 글 상자는 화면에 붙어 있으므로 스크롤 전에 확정한다
     m_scroll = position;
     SetScrollPos(SB_HORZ, m_scroll.x, TRUE);
     SetScrollPos(SB_VERT, m_scroll.y, TRUE);
@@ -261,6 +268,7 @@ void CCanvasView::SetZoomAround(double zoom, CPoint anchor)
     zoom = (std::max)(kMinZoom, (std::min)(kMaxZoom, zoom));
     if (std::abs(zoom - m_zoom) < 1e-9)
         return;
+    CommitText();
 
     // anchor 아래의 캔버스 지점(실수)이 줌 뒤에도 anchor에 오도록 스크롤을 정한다.
     const CPoint origin = CanvasOrigin();
@@ -299,6 +307,7 @@ void CCanvasView::ZoomToFit()
 {
     if (!HasCanvas())
         return;
+    CommitText();
 
     // 스크롤바가 없어진 상태의 크기를 기준으로 계산한다.
     CRect window;
@@ -420,6 +429,8 @@ ToolContext CCanvasView::MakeContext()
             if (onCanvasChanged)
                 onCanvasChanged();
         },
+        [this]() { return CommitText(); },
+        [this](const CRect& box) { BeginText(box); },
     };
 }
 
@@ -442,6 +453,115 @@ bool CCanvasView::CommitSelection()
     if (changed && onCanvasChanged)
         onCanvasChanged();
     return changed;
+}
+
+bool CCanvasView::CommitPendingEdits()
+{
+    const bool text = CommitText();
+    const bool selection = CommitSelection();
+    return text || selection;
+}
+
+// ---------------------------------------------------------------------------
+// 글 상자 (텍스트 도구)
+// ---------------------------------------------------------------------------
+
+void CCanvasView::BeginText(const CRect& canvasBox)
+{
+    CommitText();
+    if (!HasCanvas() || m_settings == nullptr)
+        return;
+
+    m_textBox = canvasBox;
+    const DWORD style = WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | ES_NOHIDESEL;
+    if (!m_textEdit.Create(style, CRect(0, 0, 0, 0), this, kTextEditId))
+        return;
+    LayoutTextEdit();
+    m_textEdit.SetFocus();
+}
+
+void CCanvasView::LayoutTextEdit()
+{
+    if (!IsTextEditing())
+        return;
+
+    // 내용에 맞춰 높이를 늘린다. (너비는 상자 너비로 고정하고 줄을 바꾼다)
+    CString text;
+    m_textEdit.GetWindowText(text);
+    m_textBox.bottom = m_textBox.top
+        + (std::max)(m_textBox.Height(), TextRenderer::MeasureHeight(m_textBox.Width(), text, m_settings->font));
+
+    // 화면 글꼴은 줌을 곱한 크기로 만들어, 확정했을 때와 같은 모양이 되게 한다.
+    LOGFONT lf = m_settings->font;
+    lf.lfHeight = static_cast<LONG>(std::lround(lf.lfHeight * m_zoom));
+    lf.lfQuality = ANTIALIASED_QUALITY;
+    m_textFont.DeleteObject();
+    m_textFont.CreateFontIndirect(&lf);
+    m_textEdit.SetFont(&m_textFont, FALSE);
+    m_textEdit.SetMargins(0, 0);
+
+    const CRect client = CanvasToClient(m_textBox);
+    m_textEdit.MoveWindow(client);
+    Invalidate(FALSE); // 글 상자 테두리
+}
+
+void CCanvasView::DestroyTextEdit()
+{
+    if (IsTextEditing())
+    {
+        m_textEdit.DestroyWindow();
+        Invalidate(FALSE);
+    }
+}
+
+bool CCanvasView::CommitText()
+{
+    if (!IsTextEditing())
+        return false;
+
+    CString text;
+    m_textEdit.GetWindowText(text);
+    text.Replace(L"\r\n", L"\n");
+    const CRect box = m_textBox;
+    DestroyTextEdit();
+
+    if (text.IsEmpty() || !HasCanvas())
+        return true;
+
+    const CRect changed = TextRenderer::Render(m_document->Canvas(), box, text, m_settings->font,
+                                               m_settings->primaryColor);
+    InvalidateCanvasRect(box);
+    if (m_document->CommitEdit(changed) && onCanvasChanged)
+        onCanvasChanged();
+    return true;
+}
+
+void CCanvasView::OnToolSettingsChanged()
+{
+    if (IsTextEditing())
+    {
+        LayoutTextEdit();
+        m_textEdit.Invalidate();
+    }
+}
+
+void CCanvasView::OnTextChanged()
+{
+    LayoutTextEdit();
+}
+
+HBRUSH CCanvasView::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
+{
+    if (pWnd != nullptr && pWnd->GetSafeHwnd() == m_textEdit.GetSafeHwnd() && m_settings != nullptr)
+    {
+        // 입력하는 동안에도 확정될 색으로 보이게 한다.
+        if (m_textBackground.GetSafeHandle() == nullptr)
+            m_textBackground.CreateSolidBrush(RGB(255, 255, 255));
+        pDC->SetTextColor(m_settings->primaryColor);
+        pDC->SetBkColor(RGB(255, 255, 255));
+        return static_cast<HBRUSH>(m_textBackground.GetSafeHandle());
+    }
+    return CWnd::OnCtlColor(pDC, pWnd, nCtlColor);
 }
 
 bool CCanvasView::DeleteSelection()
@@ -511,6 +631,12 @@ void CCanvasView::OnPaint()
     {
         DrawResizeHandles(memDC);
         DrawSelectionFrame(memDC);
+        if (IsTextEditing())
+        {
+            CRect frame = CanvasToClient(m_textBox);
+            frame.InflateRect(1, 1);
+            DrawDottedRect(memDC, frame);
+        }
         if (m_resizeHandle != Handle::None)
         {
             CRect preview = CanvasToClient(CRect(CPoint(0, 0), m_resizePreview));

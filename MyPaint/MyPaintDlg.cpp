@@ -92,6 +92,8 @@ BOOL CMyPaintDlg::OnInitDialog()
     m_toolPanel.SetSettings(&m_toolSettings);
     m_toolPanel.onToolSelected = [this](ToolId tool) { SelectTool(tool); };
     m_toolPanel.onEditBackground = [this]() { OnImageBackgroundColor(); };
+    m_toolPanel.onHoverText = [this](const CString& text) { ShowStatusMessage(text); };
+    m_toolPanel.onSettingsChanged = [this]() { m_canvas.OnToolSettingsChanged(); };
     m_toolPanel.SetBackgroundPreview(m_document.Background());
 
     m_canvas.Create(this, IDC_CANVAS);
@@ -154,15 +156,17 @@ BOOL CMyPaintDlg::PreTranslateMessage(MSG* pMsg)
             m_canvas.CancelStroke();
             return TRUE;
         }
-        if (m_canvas.Selection().IsActive())
+        if (m_canvas.IsTextEditing() || m_canvas.Selection().IsActive())
         {
-            m_canvas.CommitSelection();
+            m_canvas.CommitPendingEdits(); // 글 상자는 확정해서 닫는다 (실행 취소로 되돌릴 수 있음)
             return TRUE;
         }
     }
 
     // 대화 상자는 단축키 테이블을 자동으로 처리하지 않으므로 직접 변환한다.
-    if (m_hAccel != nullptr && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST
+    // 단, 글 상자에 입력하는 중에는 Ctrl+C/V/Z, Del 등을 글 상자가 받아야 하므로 변환하지 않는다.
+    const bool typingText = m_canvas.IsTextEditing() && pMsg->hwnd == m_canvas.TextEditHwnd();
+    if (m_hAccel != nullptr && !typingText && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST
         && ::TranslateAccelerator(m_hWnd, m_hAccel, pMsg))
     {
         return TRUE;
@@ -218,7 +222,7 @@ void CMyPaintDlg::SelectTool(ToolId tool)
 {
     // 다른 도구로 바꾸면 떠 있는 선택 영역을 내려놓는다. (그림판과 같은 동작)
     if (tool != ToolId::Select)
-        m_canvas.CommitSelection();
+        m_canvas.CommitPendingEdits();
     if (tool != ToolId::Picker)
         m_previousTool = tool;
     else if (m_currentTool != ToolId::Picker)
@@ -370,7 +374,7 @@ void CMyPaintDlg::OnImageCrop()
     if (!content.IsValid())
         return;
 
-    m_canvas.CommitSelection();
+    m_canvas.CommitPendingEdits();
     RunCanvasOperation(L"선택 영역으로 자르기",
                        [&content](const ImageProc::ImageView&) { return std::move(content); });
 }
@@ -440,7 +444,7 @@ void CMyPaintDlg::OnEditPaste()
     }
 
     // 붙여넣는 그림이 캔버스보다 크면 그림판처럼 캔버스를 늘릴지 묻는다.
-    m_canvas.CommitSelection();
+    m_canvas.CommitPendingEdits();
     const CDib& canvas = m_document.Canvas();
     if (image.Width() > canvas.Width() || image.Height() > canvas.Height())
     {
@@ -503,7 +507,7 @@ void CMyPaintDlg::OnImageFlipVertical()
 
 void CMyPaintDlg::ApplyBackground(const CanvasBackground& background)
 {
-    m_canvas.CommitSelection();
+    m_canvas.CommitPendingEdits();
     if (m_document.SetBackground(background))
         RefreshDocumentView();
 }
@@ -519,7 +523,7 @@ void CMyPaintDlg::OnEditUndo()
 {
     if (m_canvas.IsStroking())
         return;
-    m_canvas.CommitSelection(); // 옮기던 선택 영역을 먼저 확정해야 그 이동이 취소된다
+    m_canvas.CommitPendingEdits(); // 옮기던 선택 영역을 먼저 확정해야 그 이동이 취소된다
     if (m_document.Undo())
         RefreshDocumentView();
 }
@@ -528,7 +532,7 @@ void CMyPaintDlg::OnEditRedo()
 {
     if (m_canvas.IsStroking())
         return;
-    m_canvas.CommitSelection();
+    m_canvas.CommitPendingEdits();
     if (m_document.Redo())
         RefreshDocumentView();
 }
@@ -606,7 +610,7 @@ void CMyPaintDlg::OnFileSaveAs()
 
 bool CMyPaintDlg::SaveDocument(bool askPath)
 {
-    m_canvas.CommitSelection(); // 떠 있는 선택 영역도 저장 결과에 포함한다
+    m_canvas.CommitPendingEdits(); // 떠 있는 선택 영역도 저장 결과에 포함한다
     CString path = m_document.Path();
 
     if (askPath || path.IsEmpty() || !ImageIO::IsSupportedExtension(path))
@@ -635,7 +639,7 @@ bool CMyPaintDlg::SaveDocument(bool askPath)
 
 bool CMyPaintDlg::ConfirmDiscardChanges()
 {
-    m_canvas.CommitSelection();
+    m_canvas.CommitPendingEdits();
     if (!m_document.IsModified())
         return true;
 
@@ -706,7 +710,7 @@ void CMyPaintDlg::ResizeCanvasTo(CSize size)
         ShowError(L"캔버스가 너무 큽니다.");
         return;
     }
-    m_canvas.CommitSelection(); // 선택 영역이 있으면 선택 영역에 적용되므로 먼저 내려놓는다
+    m_canvas.CommitPendingEdits(); // 선택 영역이 있으면 선택 영역에 적용되므로 먼저 내려놓는다
     // 늘어난 부분은 투명(= 배경이 보임)으로 채운다.
     RunCanvasOperation(L"캔버스 크기 변경", [size](const ImageProc::ImageView& src) {
         return ImageProc::ResizeCanvas(src, size.cx, size.cy, ImageProc::kTransparentPixel);

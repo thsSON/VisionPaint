@@ -20,8 +20,22 @@ enum class ToolId
     Rectangle,
     Ellipse,
     Select,
+    RoundRect,
+    Triangle,
+    RightTriangle,
+    Diamond,
+    Arrow,
+    Text,
 };
-constexpr int kToolCount = 9;
+constexpr int kToolCount = 15;
+
+// 도형을 어떻게 그릴지
+enum class ShapeStyle
+{
+    Outline,     // 윤곽선만
+    Fill,        // 채움만
+    OutlineFill, // 윤곽선 + 채움
+};
 
 // 도구 패널에서 고르는 값. 모든 도구가 공유한다.
 struct ToolSettings
@@ -29,8 +43,20 @@ struct ToolSettings
     COLORREF primaryColor = RGB(0, 0, 0);         // 왼쪽 버튼으로 그리는 색 (색 1)
     COLORREF secondaryColor = RGB(255, 255, 255); // 오른쪽 버튼으로 그리는 색 (색 2)
     int lineWidth = 1;
+    ShapeStyle shapeStyle = ShapeStyle::Outline;
+    LOGFONT font = DefaultFont(); // 텍스트 도구. lfHeight는 캔버스 픽셀 기준 (음수 = 글자 높이)
 
     int EraserSize() const { return (std::max)(4, lineWidth * 3); }
+
+    static LOGFONT DefaultFont()
+    {
+        LOGFONT lf{};
+        lf.lfHeight = -24;
+        lf.lfWeight = FW_NORMAL;
+        lf.lfCharSet = DEFAULT_CHARSET;
+        wcscpy_s(lf.lfFaceName, L"맑은 고딕");
+        return lf;
+    }
 };
 
 // 도구가 마우스 이벤트 하나를 처리하는 동안 쓰는 정보. 좌표는 모두 캔버스 좌표다.
@@ -52,6 +78,10 @@ struct ToolContext
     CSelection& selection;
     std::function<void()> selectionChanged;
     std::function<void()> documentChanged;
+
+    // 텍스트 도구용: 편집 중인 글 상자가 있으면 확정하고 true, 캔버스의 rect 위치에 새 글 상자 열기
+    std::function<bool()> finishText;
+    std::function<void(const CRect&)> beginText;
 
     COLORREF ActiveColor() const
     {

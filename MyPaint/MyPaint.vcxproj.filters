@@ -35,6 +35,8 @@
     <ClInclude Include="Core\Dib.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\Selection.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Tools\SelectTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Tools\TextTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Utils\TextRenderer.h"><Filter>Utils</Filter></ClInclude>
     <ClInclude Include="Utils\Clipboard.h"><Filter>Utils</Filter></ClInclude>
     <ClInclude Include="Core\PaintDocument.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Tools\BrushTool.h"><Filter>Tools</Filter></ClInclude>
@@ -61,6 +63,8 @@
     <ClCompile Include="Core\Dib.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="Core\Selection.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="Tools\SelectTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Tools\TextTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Utils\TextRenderer.cpp"><Filter>Utils</Filter></ClCompile>
     <ClCompile Include="Utils\Clipboard.cpp"><Filter>Utils</Filter></ClCompile>
     <ClCompile Include="Core\PaintDocument.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="Tools\BrushTool.cpp"><Filter>Tools</Filter></ClCompile>

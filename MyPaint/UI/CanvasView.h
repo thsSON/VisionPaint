@@ -21,6 +21,8 @@ public:
     void SetDocument(CPaintDocument* document) { m_document = document; }
     void SetTool(ITool* tool);
     void SetToolSettings(ToolSettings* settings) { m_settings = settings; }
+    // 색이나 글꼴이 바뀌었을 때 (열려 있는 글 상자에 반영)
+    void OnToolSettingsChanged();
 
     // 실행 취소, 회전 등으로 캔버스 내용이나 크기가 바뀌었을 때. 줌은 유지한다.
     void OnDocumentReset();
@@ -35,6 +37,15 @@ public:
     CSelection& Selection() { return m_selection; }
     // 떠 있는 선택 영역을 내려놓고 선택을 해제한다. 문서가 바뀌었으면 true.
     bool CommitSelection();
+    // 편집 중인 글과 선택 영역을 모두 확정한다. 문서 전체를 다루는 명령(저장, 실행 취소 등) 전에 부른다.
+    bool CommitPendingEdits();
+
+    // 텍스트 도구의 글 상자
+    bool IsTextEditing() const { return m_textEdit.GetSafeHwnd() != nullptr; }
+    HWND TextEditHwnd() const { return m_textEdit.GetSafeHwnd(); }
+    void BeginText(const CRect& canvasBox);
+    // 글 상자의 글을 캔버스에 그리고 닫는다. 글 상자가 있었으면 true.
+    bool CommitText();
     // 선택 영역의 내용을 지운다(투명하게). 문서가 바뀌었으면 true.
     bool DeleteSelection();
     void SelectAll();
@@ -83,6 +94,8 @@ protected:
     afx_msg void OnMouseLeave();
     afx_msg BOOL OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message);
     afx_msg void OnCaptureChanged(CWnd* pWnd);
+    afx_msg void OnTextChanged();
+    afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 
     DECLARE_MESSAGE_MAP()
 
@@ -124,6 +137,10 @@ private:
     ToolContext MakeContext();
     void InvalidateCanvasRect(const CRect& canvasRect);
 
+    // 줌·글꼴·내용에 맞춰 글 상자 창의 위치, 크기, 글꼴을 맞춘다.
+    void LayoutTextEdit();
+    void DestroyTextEdit();
+
     void BeginStroke(MouseButton button, CPoint clientPt);
     void EndStroke(CPoint clientPt);
     void ReleaseStrokeCapture();
@@ -147,5 +164,10 @@ private:
     CSelection m_selection;
     CRect m_drawnSelection; // 마지막으로 그린 선택 영역 (지울 때 다시 그릴 범위)
     bool m_trackingLeave = false;
+
+    CEdit m_textEdit;
+    CRect m_textBox;      // 글 상자 (캔버스 좌표)
+    CFont m_textFont;     // 줌을 적용한 화면용 글꼴
+    CBrush m_textBackground;
     bool m_updatingScroll = false;
 };

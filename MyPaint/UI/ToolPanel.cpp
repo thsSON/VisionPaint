@@ -23,15 +23,19 @@ namespace
     constexpr int kRowHeight = 26;
     constexpr int kCaptionHeight = 18;
     constexpr int kToolButtonWidth = 62;
+    constexpr int kIconButtonWidth = 30;
     constexpr int kWidthButtonWidth = 56;
     constexpr int kColorSlotWidth = 44;
     constexpr int kPaletteCell = 22;
     constexpr int kEditColorWidth = 58;
     constexpr int kSlotBackground = 2;
 
-    constexpr ToolId kDrawingTools[] = { ToolId::Pencil, ToolId::Brush, ToolId::Eraser,
-                                         ToolId::Fill, ToolId::Picker, ToolId::Select };
-    constexpr ToolId kShapeTools[] = { ToolId::Line, ToolId::Rectangle, ToolId::Ellipse };
+    constexpr ToolId kDrawingTools[] = { ToolId::Pencil, ToolId::Brush, ToolId::Eraser, ToolId::Fill,
+                                         ToolId::Picker, ToolId::Select, ToolId::Text };
+    constexpr ToolId kShapeTools[] = { ToolId::Line, ToolId::Rectangle, ToolId::Ellipse, ToolId::RoundRect,
+                                       ToolId::Triangle, ToolId::RightTriangle, ToolId::Diamond, ToolId::Arrow };
+    constexpr int kShapeStyles[] = { static_cast<int>(ShapeStyle::Outline), static_cast<int>(ShapeStyle::Fill),
+                                     static_cast<int>(ShapeStyle::OutlineFill) };
     constexpr int kLineWidths[] = { 1, 3, 5, 8 };
 
     constexpr int kPaletteColumns = 14;
@@ -143,12 +147,20 @@ void CToolPanel::Layout()
     int drawing[_countof(kDrawingTools)];
     for (int i = 0; i < _countof(kDrawingTools); ++i)
         drawing[i] = static_cast<int>(kDrawingTools[i]);
-    addGrid(ItemKind::Tool, drawing, _countof(drawing), 3, kToolButtonWidth, L"도구");
+    const int toolsLeft = x;
+    addGrid(ItemKind::Tool, drawing, _countof(drawing), 4, kToolButtonWidth, L"도구");
+    {
+        // 도구 격자의 마지막 칸: 글꼴 (텍스트 도구용)
+        const int bw = Scale(kToolButtonWidth);
+        const int left = toolsLeft + 3 * (bw + gap);
+        m_items.push_back(Item{ ItemKind::Font, 0, CRect(left, top + row + gap, left + bw, top + row * 2 + gap) });
+    }
 
     int shapes[_countof(kShapeTools)];
     for (int i = 0; i < _countof(kShapeTools); ++i)
         shapes[i] = static_cast<int>(kShapeTools[i]);
-    addGrid(ItemKind::Tool, shapes, _countof(shapes), 2, kToolButtonWidth, L"도형");
+    addGrid(ItemKind::ShapeIcon, shapes, _countof(shapes), 4, kIconButtonWidth, L"도형");
+    addGrid(ItemKind::Style, kShapeStyles, _countof(kShapeStyles), 2, kIconButtonWidth, L"스타일");
 
     addGrid(ItemKind::Width, kLineWidths, _countof(kLineWidths), 2, kWidthButtonWidth, L"두께");
 
@@ -216,8 +228,16 @@ void CToolPanel::Activate(const Item& item, MouseButton button)
     switch (item.kind)
     {
     case ItemKind::Tool:
+    case ItemKind::ShapeIcon:
         if (onToolSelected)
             onToolSelected(static_cast<ToolId>(item.value));
+        break;
+    case ItemKind::Style:
+        m_settings->shapeStyle = static_cast<ShapeStyle>(item.value);
+        NotifySettingsChanged();
+        break;
+    case ItemKind::Font:
+        EditFont();
         break;
     case ItemKind::Width:
         m_settings->lineWidth = item.value;
@@ -242,6 +262,50 @@ void CToolPanel::Activate(const Item& item, MouseButton button)
         EditColor(0);
         break;
     }
+}
+
+void CToolPanel::EditFont()
+{
+    // 설정의 글꼴 높이는 캔버스 픽셀(96 DPI 기준)이고, 글꼴 대화 상자는 화면 DPI 기준이므로 바꿔서 넘긴다.
+    HDC screen = ::GetDC(nullptr);
+    const int dpi = ::GetDeviceCaps(screen, LOGPIXELSY);
+    ::ReleaseDC(nullptr, screen);
+
+    LOGFONT lf = m_settings->font;
+    lf.lfHeight = ::MulDiv(lf.lfHeight, dpi, 96);
+    CFontDialog dialog(&lf, CF_SCREENFONTS | CF_INITTOLOGFONTSTRUCT, nullptr, this);
+    if (dialog.DoModal() != IDOK)
+        return;
+
+    LOGFONT chosen{};
+    dialog.GetCurrentFont(&chosen);
+    chosen.lfHeight = -::MulDiv(dialog.GetSize(), 96, 720); // GetSize: 1/10 포인트
+    m_settings->font = chosen;
+    NotifySettingsChanged();
+}
+
+CString CToolPanel::HoverText(const Item& item) const
+{
+    CString text;
+    switch (item.kind)
+    {
+    case ItemKind::ShapeIcon:
+        text = ToolName(static_cast<ToolId>(item.value));
+        break;
+    case ItemKind::Style:
+    {
+        static const wchar_t* const kNames[] = { L"윤곽선만 (색 1)", L"채움만 (색 2)", L"윤곽선 (색 1) + 채움 (색 2)" };
+        text = kNames[item.value];
+        break;
+    }
+    case ItemKind::Font:
+        if (m_settings != nullptr)
+            text.Format(L"글꼴: %s, %dpx", m_settings->font.lfFaceName, -m_settings->font.lfHeight);
+        break;
+    default:
+        break;
+    }
+    return text;
 }
 
 void CToolPanel::EditColor(int slot)
@@ -276,6 +340,8 @@ void CToolPanel::OnMouseMove(UINT /*nFlags*/, CPoint point)
     {
         m_hoverIndex = index;
         Invalidate(FALSE);
+        if (onHoverText)
+            onHoverText(index >= 0 ? HoverText(m_items[static_cast<size_t>(index)]) : CString());
     }
 }
 
@@ -366,6 +432,24 @@ void CToolPanel::DrawItem(CDC& dc, const Item& item, bool hover) const
         dc.DrawText(ToolName(id), rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         break;
     }
+    case ItemKind::ShapeIcon:
+    {
+        const ToolId id = static_cast<ToolId>(item.value);
+        DrawButtonFrame(dc, rect, id == m_currentTool, hover);
+        DrawShapeGlyph(dc, id, rect);
+        break;
+    }
+    case ItemKind::Style:
+    {
+        const ShapeStyle style = static_cast<ShapeStyle>(item.value);
+        DrawButtonFrame(dc, rect, style == m_settings->shapeStyle, hover);
+        DrawStyleGlyph(dc, style, rect);
+        break;
+    }
+    case ItemKind::Font:
+        DrawButtonFrame(dc, rect, false, hover);
+        dc.DrawText(L"글꼴...", rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        break;
     case ItemKind::Width:
     {
         DrawButtonFrame(dc, rect, item.value == m_settings->lineWidth, hover);
@@ -436,5 +520,77 @@ void CToolPanel::DrawItem(CDC& dc, const Item& item, bool hover) const
         dc.DrawText(L"색 편집", label, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         break;
     }
+    }
+}
+
+void CToolPanel::DrawShapeGlyph(CDC& dc, ToolId tool, const CRect& rect) const
+{
+    // 아이콘 크기의 도형을 1px 선으로 그린다.
+    const int inset = Scale(7);
+    CRect r(rect.left + inset, rect.top + Scale(6), rect.right - inset, rect.bottom - Scale(6));
+    const int cx = r.CenterPoint().x;
+    const int cy = r.CenterPoint().y;
+    CPen pen(PS_SOLID, 1, kText);
+    CPen* oldPen = dc.SelectObject(&pen);
+    CGdiObject* oldBrush = dc.SelectStockObject(NULL_BRUSH);
+    switch (tool)
+    {
+    case ToolId::Line:
+        dc.MoveTo(r.left, r.bottom);
+        dc.LineTo(r.right, r.top);
+        break;
+    case ToolId::Rectangle:
+        dc.Rectangle(r);
+        break;
+    case ToolId::Ellipse:
+        dc.Ellipse(r);
+        break;
+    case ToolId::RoundRect:
+        dc.RoundRect(r, CPoint(Scale(6), Scale(6)));
+        break;
+    case ToolId::Triangle:
+    {
+        const POINT p[] = { { cx, r.top }, { r.right, r.bottom }, { r.left, r.bottom } };
+        dc.Polygon(p, 3);
+        break;
+    }
+    case ToolId::RightTriangle:
+    {
+        const POINT p[] = { { r.left, r.top }, { r.right, r.bottom }, { r.left, r.bottom } };
+        dc.Polygon(p, 3);
+        break;
+    }
+    case ToolId::Diamond:
+    {
+        const POINT p[] = { { cx, r.top }, { r.right, cy }, { cx, r.bottom }, { r.left, cy } };
+        dc.Polygon(p, 4);
+        break;
+    }
+    case ToolId::Arrow:
+    {
+        const int q = r.Height() / 4;
+        const int neck = r.right - r.Height() / 2 - 1;
+        const POINT p[] = { { r.left, r.top + q }, { neck, r.top + q }, { neck, r.top }, { r.right, cy },
+                            { neck, r.bottom }, { neck, r.bottom - q }, { r.left, r.bottom - q } };
+        dc.Polygon(p, 7);
+        break;
+    }
+    default:
+        break;
+    }
+    dc.SelectObject(oldBrush);
+    dc.SelectObject(oldPen);
+}
+
+void CToolPanel::DrawStyleGlyph(CDC& dc, ShapeStyle style, const CRect& rect) const
+{
+    const int inset = Scale(7);
+    const CRect r(rect.left + inset, rect.top + Scale(6), rect.right - inset, rect.bottom - Scale(6));
+    if (style != ShapeStyle::Outline)
+        dc.FillSolidRect(r, RGB(150, 190, 230)); // 채움
+    if (style != ShapeStyle::Fill)
+    {
+        CBrush border(kText);
+        dc.FrameRect(r, &border); // 윤곽선
     }
 }

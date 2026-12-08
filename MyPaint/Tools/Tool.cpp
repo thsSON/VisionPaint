@@ -7,6 +7,7 @@
 #include "Tools/PencilTool.h"
 #include "Tools/PickerTool.h"
 #include "Tools/SelectTool.h"
+#include "Tools/TextTool.h"
 #include "Tools/ShapeTool.h"
 
 CDC* ToolContext::CanvasDC() const
@@ -27,6 +28,12 @@ std::unique_ptr<ITool> CreateTool(ToolId id)
     case ToolId::Rectangle: return std::make_unique<CShapeTool>(ShapeKind::Rectangle);
     case ToolId::Ellipse:   return std::make_unique<CShapeTool>(ShapeKind::Ellipse);
     case ToolId::Select:    return std::make_unique<CSelectTool>();
+    case ToolId::RoundRect: return std::make_unique<CShapeTool>(ShapeKind::RoundRect);
+    case ToolId::Triangle:  return std::make_unique<CShapeTool>(ShapeKind::Triangle);
+    case ToolId::RightTriangle: return std::make_unique<CShapeTool>(ShapeKind::RightTriangle);
+    case ToolId::Diamond:   return std::make_unique<CShapeTool>(ShapeKind::Diamond);
+    case ToolId::Arrow:     return std::make_unique<CShapeTool>(ShapeKind::Arrow);
+    case ToolId::Text:      return std::make_unique<CTextTool>();
     }
     ASSERT(FALSE);
     return nullptr;
@@ -45,6 +52,12 @@ const wchar_t* ToolName(ToolId id)
     case ToolId::Rectangle: return L"사각형";
     case ToolId::Ellipse:   return L"타원";
     case ToolId::Select:    return L"선택";
+    case ToolId::RoundRect: return L"둥근 사각형";
+    case ToolId::Triangle:  return L"삼각형";
+    case ToolId::RightTriangle: return L"직각 삼각형";
+    case ToolId::Diamond:   return L"마름모";
+    case ToolId::Arrow:     return L"화살표";
+    case ToolId::Text:      return L"텍스트";
     }
     return L"";
 }
