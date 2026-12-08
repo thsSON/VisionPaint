@@ -8,7 +8,7 @@ class CPencilTool : public ITool
 public:
     void OnBegin(ToolContext& ctx, CPoint pt) override;
     void OnDrag(ToolContext& ctx, CPoint pt) override;
-    bool OnEnd(ToolContext& ctx, CPoint pt) override;
+    void OnEnd(ToolContext& ctx, CPoint pt) override;
 
 private:
     void DrawSegment(ToolContext& ctx, CPoint from, CPoint to);

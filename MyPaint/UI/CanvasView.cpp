@@ -10,6 +10,11 @@ namespace
 {
     const COLORREF kWorkspaceColor = RGB(203, 213, 228);
     constexpr int kMarginDip = 8; // 96 DPI 기준 캔버스 바깥 여백
+
+    bool IsShiftDown()
+    {
+        return (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
+    }
 }
 
 BEGIN_MESSAGE_MAP(CCanvasView, CWnd)
@@ -32,13 +37,19 @@ BOOL CCanvasView::Create(CWnd* parent, UINT id)
                           CRect(0, 0, 0, 0), parent, id);
 }
 
+void CCanvasView::SetTool(ITool* tool)
+{
+    CancelStroke();
+    m_tool = tool;
+}
+
 void CCanvasView::OnDocumentReset()
 {
     if (m_stroking)
     {
         m_stroking = false;
-        if (GetCapture() == this)
-            ::ReleaseCapture();
+        m_strokeDirty.SetRectEmpty();
+        ReleaseStrokeCapture();
     }
     Invalidate(FALSE);
 }
@@ -85,7 +96,24 @@ ToolContext CCanvasView::MakeContext()
         *m_document,
         *m_settings,
         m_strokeButton,
-        [this](const CRect& r) { InvalidateCanvasRect(r); },
+        IsShiftDown(),
+        [this](const CRect& r) {
+            m_strokeDirty.UnionRect(&m_strokeDirty, &r); // 빈 사각형은 UnionRect가 무시한다
+            InvalidateCanvasRect(r);
+        },
+        [this](const CRect& r) {
+            m_document->RestoreFromShadow(r);
+            // 되돌린 영역이 지금까지 바뀐 영역을 모두 덮으면, 남은 변경이 없다.
+            CRect combined;
+            combined.UnionRect(&r, &m_strokeDirty);
+            if (combined == r)
+                m_strokeDirty.SetRectEmpty();
+            InvalidateCanvasRect(r);
+        },
+        [this]() {
+            if (onColorPicked)
+                onColorPicked();
+        },
     };
 }
 
@@ -133,12 +161,20 @@ BOOL CCanvasView::OnEraseBkgnd(CDC* /*pDC*/)
 
 void CCanvasView::BeginStroke(MouseButton button, CPoint clientPt)
 {
-    if (m_stroking || m_tool == nullptr || m_settings == nullptr || !HasCanvas())
+    if (m_stroking)
+    {
+        // 그리는 중에 다른 버튼을 누르면 그림판처럼 지금 획을 취소한다.
+        if (button != m_strokeButton)
+            CancelStroke();
+        return;
+    }
+    if (m_tool == nullptr || m_settings == nullptr || !HasCanvas())
         return;
 
     SetCapture();
     m_stroking = true;
     m_strokeButton = button;
+    m_strokeDirty.SetRectEmpty();
 
     ToolContext ctx = MakeContext();
     m_tool->OnBegin(ctx, ClientToCanvas(clientPt));
@@ -149,21 +185,40 @@ void CCanvasView::EndStroke(CPoint clientPt)
     if (!m_stroking)
         return;
 
-    // ReleaseCapture가 OnCaptureChanged를 부르므로 먼저 상태를 내린다.
+    // 먼저 상태를 내린다. ReleaseCapture가 OnCaptureChanged를 부르고,
+    // OnEnd 안의 콜백(스포이트 → 도구 전환)이 CancelStroke를 부를 수 있기 때문이다.
     m_stroking = false;
 
     ToolContext ctx = MakeContext();
-    const bool changed = m_tool->OnEnd(ctx, ClientToCanvas(clientPt));
+    m_tool->OnEnd(ctx, ClientToCanvas(clientPt));
+    ReleaseStrokeCapture();
 
+    const CRect dirty = m_strokeDirty;
+    m_strokeDirty.SetRectEmpty();
+    if (m_document->CommitEdit(dirty) && onCanvasChanged)
+        onCanvasChanged();
+}
+
+void CCanvasView::CancelStroke()
+{
+    if (!m_stroking)
+        return;
+
+    m_stroking = false;
+    ReleaseStrokeCapture();
+
+    if (!m_strokeDirty.IsRectEmpty())
+    {
+        m_document->RestoreFromShadow(m_strokeDirty);
+        InvalidateCanvasRect(m_strokeDirty);
+        m_strokeDirty.SetRectEmpty();
+    }
+}
+
+void CCanvasView::ReleaseStrokeCapture()
+{
     if (GetCapture() == this)
         ::ReleaseCapture();
-
-    if (changed)
-    {
-        m_document->SetModified(true);
-        if (onCanvasChanged)
-            onCanvasChanged();
-    }
 }
 
 void CCanvasView::OnLButtonDown(UINT /*nFlags*/, CPoint point)

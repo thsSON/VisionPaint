@@ -1,0 +1,69 @@
+#pragma once
+
+#include <deque>
+
+class CDib;
+
+// 되돌릴 수 있는 작업 하나 (Command 패턴).
+class IEditCommand
+{
+public:
+    virtual ~IEditCommand() = default;
+
+    // 캔버스에 적용하고, 바뀐 영역을 돌려준다.
+    virtual CRect Undo(CDib& canvas) = 0;
+    virtual CRect Redo(CDib& canvas) = 0;
+    virtual size_t Bytes() const = 0;
+};
+
+// 사각 영역의 변경 전/후 픽셀만 저장한다. (캔버스 전체 스냅샷보다 메모리를 적게 쓴다)
+class CRegionCommand : public IEditCommand
+{
+public:
+    CRegionCommand(const CRect& rect, std::vector<uint32_t> before, std::vector<uint32_t> after);
+
+    CRect Undo(CDib& canvas) override;
+    CRect Redo(CDib& canvas) override;
+    size_t Bytes() const override;
+
+private:
+    CRect m_rect;
+    std::vector<uint32_t> m_before;
+    std::vector<uint32_t> m_after;
+};
+
+// 실행 취소/다시 실행 스택. 단계 수와 메모리 총량이 상한을 넘으면 오래된 것부터 버린다.
+class CCommandHistory
+{
+public:
+    static constexpr size_t kDefaultMaxBytes = 256u * 1024 * 1024;
+    static constexpr size_t kDefaultMaxSteps = 100;
+
+    void Push(std::unique_ptr<IEditCommand> command);
+    void Clear();
+
+    bool CanUndo() const { return !m_undo.empty(); }
+    bool CanRedo() const { return !m_redo.empty(); }
+    bool Undo(CDib& canvas, CRect& changed);
+    bool Redo(CDib& canvas, CRect& changed);
+
+    // 현재 상태를 가리키는 번호. 저장 시점의 번호와 비교해 "변경됨"을 판단한다.
+    uint64_t StateId() const;
+
+private:
+    struct Entry
+    {
+        uint64_t id;
+        std::unique_ptr<IEditCommand> command;
+    };
+
+    void Trim();
+
+    std::deque<Entry> m_undo; // back이 가장 최근 작업
+    std::deque<Entry> m_redo; // back이 다음에 다시 실행할 작업
+    size_t m_bytes = 0;
+    uint64_t m_nextId = 1;
+    uint64_t m_baseId = 0;    // 실행 취소 스택이 비었을 때의 상태 번호
+    size_t m_maxBytes = kDefaultMaxBytes;
+    size_t m_maxSteps = kDefaultMaxSteps;
+};

@@ -3,6 +3,9 @@
 #include "Core/PaintDocument.h"
 #include "Tools/Tool.h"
 #include "UI/CanvasView.h"
+#include "UI/ToolPanel.h"
+
+#include <array>
 
 class CMyPaintDlg : public CDialog
 {
@@ -25,12 +28,15 @@ protected:
     afx_msg void OnSize(UINT nType, int cx, int cy);
     afx_msg void OnGetMinMaxInfo(MINMAXINFO* lpMMI);
     afx_msg void OnClose();
+    afx_msg void OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu);
 
     afx_msg void OnFileNew();
     afx_msg void OnFileOpen();
     afx_msg void OnFileSave();
     afx_msg void OnFileSaveAs();
     afx_msg void OnAppExit();
+    afx_msg void OnEditUndo();
+    afx_msg void OnEditRedo();
 
     DECLARE_MESSAGE_MAP()
 
@@ -39,7 +45,11 @@ private:
     void RecalcLayout();
     int Scale(int dip) const;
 
+    void SelectTool(ToolId tool);
+    void OnColorPicked();
+
     void OnDocumentReplaced();
+    void OnCanvasEdited();
     void UpdateTitle();
     void UpdateCursorStatus(bool inside, CPoint canvasPt);
     void UpdateCanvasSizeStatus();
@@ -54,8 +64,11 @@ private:
 
     CPaintDocument m_document;
     ToolSettings m_toolSettings;
-    std::unique_ptr<ITool> m_tool;
+    std::array<std::unique_ptr<ITool>, kToolCount> m_tools;
+    ToolId m_currentTool = ToolId::Pencil;
+    ToolId m_previousTool = ToolId::Pencil;
 
+    CToolPanel m_toolPanel;
     CCanvasView m_canvas;
     CStatusBarCtrl m_statusBar;
 };

@@ -1,6 +1,5 @@
 #include "pch.h"
 #include "Tools/PencilTool.h"
-#include "Core/PaintDocument.h"
 
 void CPencilTool::OnBegin(ToolContext& ctx, CPoint pt)
 {
@@ -17,16 +16,15 @@ void CPencilTool::OnDrag(ToolContext& ctx, CPoint pt)
     m_last = pt;
 }
 
-bool CPencilTool::OnEnd(ToolContext& ctx, CPoint pt)
+void CPencilTool::OnEnd(ToolContext& ctx, CPoint pt)
 {
     OnDrag(ctx, pt);
-    return true;
 }
 
 void CPencilTool::DrawSegment(ToolContext& ctx, CPoint from, CPoint to)
 {
     const COLORREF color = ctx.ActiveColor();
-    CDC* dc = CDC::FromHandle(ctx.document.Canvas().GetDC());
+    CDC* dc = ctx.CanvasDC();
 
     CPen pen(PS_SOLID, 1, color);
     CPen* oldPen = dc->SelectObject(&pen);
@@ -40,5 +38,5 @@ void CPencilTool::DrawSegment(ToolContext& ctx, CPoint from, CPoint to)
     CRect dirty(from, to);
     dirty.NormalizeRect();
     dirty.InflateRect(1, 1);
-    ctx.invalidateCanvas(dirty);
+    ctx.canvasChanged(dirty);
 }

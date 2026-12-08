@@ -118,20 +118,37 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="targetver.h" />
+    <ClInclude Include="Core\CommandHistory.h" />
     <ClInclude Include="Core\Dib.h" />
     <ClInclude Include="Core\PaintDocument.h" />
-    <ClInclude Include="Tools\Tool.h" />
+    <ClInclude Include="Tools\BrushTool.h" />
+    <ClInclude Include="Tools\EraserTool.h" />
+    <ClInclude Include="Tools\FillTool.h" />
     <ClInclude Include="Tools\PencilTool.h" />
+    <ClInclude Include="Tools\PickerTool.h" />
+    <ClInclude Include="Tools\ShapeTool.h" />
+    <ClInclude Include="Tools\Tool.h" />
     <ClInclude Include="UI\CanvasView.h" />
+    <ClInclude Include="UI\ToolPanel.h" />
+    <ClInclude Include="Utils\FloodFill.h" />
     <ClInclude Include="Utils\ImageIO.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="MyPaint.cpp" />
     <ClCompile Include="MyPaintDlg.cpp" />
+    <ClCompile Include="Core\CommandHistory.cpp" />
     <ClCompile Include="Core\Dib.cpp" />
     <ClCompile Include="Core\PaintDocument.cpp" />
+    <ClCompile Include="Tools\BrushTool.cpp" />
+    <ClCompile Include="Tools\EraserTool.cpp" />
+    <ClCompile Include="Tools\FillTool.cpp" />
     <ClCompile Include="Tools\PencilTool.cpp" />
+    <ClCompile Include="Tools\PickerTool.cpp" />
+    <ClCompile Include="Tools\ShapeTool.cpp" />
+    <ClCompile Include="Tools\Tool.cpp" />
     <ClCompile Include="UI\CanvasView.cpp" />
+    <ClCompile Include="UI\ToolPanel.cpp" />
+    <ClCompile Include="Utils\FloodFill.cpp" />
     <ClCompile Include="Utils\ImageIO.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>

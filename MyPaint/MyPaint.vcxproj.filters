@@ -27,21 +27,38 @@
     <ClInclude Include="pch.h"><Filter>App</Filter></ClInclude>
     <ClInclude Include="targetver.h"><Filter>App</Filter></ClInclude>
     <ClInclude Include="Resource.h"><Filter>Resources</Filter></ClInclude>
+    <ClInclude Include="Core\CommandHistory.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\Dib.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\PaintDocument.h"><Filter>Core</Filter></ClInclude>
-    <ClInclude Include="Tools\Tool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Tools\BrushTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Tools\EraserTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Tools\FillTool.h"><Filter>Tools</Filter></ClInclude>
     <ClInclude Include="Tools\PencilTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Tools\PickerTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Tools\ShapeTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Tools\Tool.h"><Filter>Tools</Filter></ClInclude>
     <ClInclude Include="UI\CanvasView.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="UI\ToolPanel.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="Utils\FloodFill.h"><Filter>Utils</Filter></ClInclude>
     <ClInclude Include="Utils\ImageIO.h"><Filter>Utils</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="MyPaint.cpp"><Filter>App</Filter></ClCompile>
     <ClCompile Include="MyPaintDlg.cpp"><Filter>App</Filter></ClCompile>
     <ClCompile Include="pch.cpp"><Filter>App</Filter></ClCompile>
+    <ClCompile Include="Core\CommandHistory.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="Core\Dib.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="Core\PaintDocument.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="Tools\BrushTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Tools\EraserTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Tools\FillTool.cpp"><Filter>Tools</Filter></ClCompile>
     <ClCompile Include="Tools\PencilTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Tools\PickerTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Tools\ShapeTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Tools\Tool.cpp"><Filter>Tools</Filter></ClCompile>
     <ClCompile Include="UI\CanvasView.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="UI\ToolPanel.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="Utils\FloodFill.cpp"><Filter>Utils</Filter></ClCompile>
     <ClCompile Include="Utils\ImageIO.cpp"><Filter>Utils</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>

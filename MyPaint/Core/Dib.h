@@ -37,6 +37,15 @@ public:
     void Fill(COLORREF color);
     COLORREF GetPixel(int x, int y) const;
 
+    // 같은 크기의 사본을 만든다.
+    bool CopyFrom(const CDib& source);
+
+    // 영역 픽셀 읽기/쓰기. rect는 이미지 안에 있어야 한다.
+    std::vector<uint32_t> ReadRegion(const CRect& rect) const;
+    void WriteRegion(const CRect& rect, const std::vector<uint32_t>& pixels);
+    // 같은 크기의 다른 이미지에서 같은 위치의 영역을 복사한다.
+    void CopyRegionFrom(const CDib& source, const CRect& rect);
+
 private:
     HBITMAP m_hBitmap = nullptr;
     HDC m_hDC = nullptr;

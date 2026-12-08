@@ -8,26 +8,50 @@ enum class MouseButton
     Right,
 };
 
+enum class ToolId
+{
+    Pencil,
+    Brush,
+    Eraser,
+    Fill,
+    Picker,
+    Line,
+    Rectangle,
+    Ellipse,
+};
+constexpr int kToolCount = 8;
+
 // 도구 패널에서 고르는 값. 모든 도구가 공유한다.
 struct ToolSettings
 {
-    COLORREF primaryColor = RGB(0, 0, 0);       // 왼쪽 버튼으로 그리는 색
-    COLORREF secondaryColor = RGB(255, 255, 255); // 오른쪽 버튼으로 그리는 색
+    COLORREF primaryColor = RGB(0, 0, 0);         // 왼쪽 버튼으로 그리는 색 (색 1)
+    COLORREF secondaryColor = RGB(255, 255, 255); // 오른쪽 버튼으로 그리는 색 (색 2), 지우개 색
     int lineWidth = 1;
+
+    int EraserSize() const { return (std::max)(4, lineWidth * 3); }
 };
 
 // 도구가 마우스 이벤트 하나를 처리하는 동안 쓰는 정보. 좌표는 모두 캔버스 좌표다.
 struct ToolContext
 {
     CPaintDocument& document;
-    const ToolSettings& settings;
+    ToolSettings& settings;
     MouseButton button;
-    std::function<void(const CRect&)> invalidateCanvas; // 캔버스 좌표 영역을 다시 그리게 한다
+    bool shiftDown;
+
+    // 캔버스를 바꾼 영역을 알린다. (화면 갱신 + 실행 취소 기록 대상)
+    std::function<void(const CRect&)> canvasChanged;
+    // 이번 획에서 바꾼 영역을 획 시작 전 상태로 되돌린다. (도형 미리보기)
+    std::function<void(const CRect&)> restoreCanvas;
+    // 스포이트가 색을 골랐을 때
+    std::function<void()> colorPicked;
 
     COLORREF ActiveColor() const
     {
         return button == MouseButton::Left ? settings.primaryColor : settings.secondaryColor;
     }
+
+    CDC* CanvasDC() const;
 };
 
 // 그리기 도구 (Strategy 패턴). 캔버스 창은 현재 도구가 무엇인지 모른 채 이벤트만 전달한다.
@@ -38,6 +62,8 @@ public:
 
     virtual void OnBegin(ToolContext& ctx, CPoint pt) = 0;
     virtual void OnDrag(ToolContext& ctx, CPoint pt) = 0;
-    // 캔버스를 바꿨으면 true를 돌려준다.
-    virtual bool OnEnd(ToolContext& ctx, CPoint pt) = 0;
+    virtual void OnEnd(ToolContext& ctx, CPoint pt) = 0;
 };
+
+std::unique_ptr<ITool> CreateTool(ToolId id);
+const wchar_t* ToolName(ToolId id);

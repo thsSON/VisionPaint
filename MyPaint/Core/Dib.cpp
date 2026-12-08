@@ -97,6 +97,65 @@ void CDib::Fill(COLORREF color)
     std::fill_n(p, static_cast<size_t>(m_width) * m_height, pixel);
 }
 
+bool CDib::CopyFrom(const CDib& source)
+{
+    if (!source.IsValid())
+    {
+        Destroy();
+        return true;
+    }
+
+    CDib copy;
+    if (!copy.Create(source.Width(), source.Height(), RGB(0, 0, 0)))
+        return false;
+    memcpy(copy.Bits(), source.Bits(), static_cast<size_t>(source.Stride()) * source.Height());
+    Swap(copy);
+    return true;
+}
+
+std::vector<uint32_t> CDib::ReadRegion(const CRect& rect) const
+{
+    ASSERT(Bounds() == (Bounds() | rect));
+    std::vector<uint32_t> pixels(static_cast<size_t>(rect.Width()) * rect.Height());
+
+    const uint8_t* base = Bits();
+    for (int y = 0; y < rect.Height(); ++y)
+    {
+        const uint8_t* src = base + static_cast<size_t>(rect.top + y) * Stride() + static_cast<size_t>(rect.left) * 4;
+        memcpy(&pixels[static_cast<size_t>(y) * rect.Width()], src, static_cast<size_t>(rect.Width()) * 4);
+    }
+    return pixels;
+}
+
+void CDib::WriteRegion(const CRect& rect, const std::vector<uint32_t>& pixels)
+{
+    ASSERT(Bounds() == (Bounds() | rect));
+    ASSERT(pixels.size() == static_cast<size_t>(rect.Width()) * rect.Height());
+
+    uint8_t* base = Bits();
+    for (int y = 0; y < rect.Height(); ++y)
+    {
+        uint8_t* dst = base + static_cast<size_t>(rect.top + y) * Stride() + static_cast<size_t>(rect.left) * 4;
+        memcpy(dst, &pixels[static_cast<size_t>(y) * rect.Width()], static_cast<size_t>(rect.Width()) * 4);
+    }
+}
+
+void CDib::CopyRegionFrom(const CDib& source, const CRect& rect)
+{
+    ASSERT(source.Size() == Size());
+    ASSERT(Bounds() == (Bounds() | rect));
+
+    const uint8_t* srcBase = source.Bits();
+    uint8_t* dstBase = Bits();
+    const size_t offset = static_cast<size_t>(rect.left) * 4;
+    for (int y = rect.top; y < rect.bottom; ++y)
+    {
+        memcpy(dstBase + static_cast<size_t>(y) * Stride() + offset,
+               srcBase + static_cast<size_t>(y) * Stride() + offset,
+               static_cast<size_t>(rect.Width()) * 4);
+    }
+}
+
 COLORREF CDib::GetPixel(int x, int y) const
 {
     if (!IsValid() || x < 0 || y < 0 || x >= m_width || y >= m_height)

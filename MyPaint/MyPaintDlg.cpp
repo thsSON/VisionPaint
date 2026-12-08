@@ -1,7 +1,6 @@
 ﻿#include "pch.h"
 #include "MyPaint.h"
 #include "MyPaintDlg.h"
-#include "Tools/PencilTool.h"
 #include "Utils/ImageIO.h"
 
 #ifdef _DEBUG
@@ -28,11 +27,14 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_WM_SIZE()
     ON_WM_GETMINMAXINFO()
     ON_WM_CLOSE()
+    ON_WM_INITMENUPOPUP()
     ON_COMMAND(ID_FILE_NEW, &CMyPaintDlg::OnFileNew)
     ON_COMMAND(ID_FILE_OPEN, &CMyPaintDlg::OnFileOpen)
     ON_COMMAND(ID_FILE_SAVE, &CMyPaintDlg::OnFileSave)
     ON_COMMAND(ID_FILE_SAVE_AS, &CMyPaintDlg::OnFileSaveAs)
     ON_COMMAND(ID_APP_EXIT, &CMyPaintDlg::OnAppExit)
+    ON_COMMAND(ID_EDIT_UNDO, &CMyPaintDlg::OnEditUndo)
+    ON_COMMAND(ID_EDIT_REDO, &CMyPaintDlg::OnEditRedo)
 END_MESSAGE_MAP()
 
 CMyPaintDlg::CMyPaintDlg(CWnd* pParent) : CDialog(IDD_MYPAINT_DIALOG, pParent)
@@ -56,16 +58,23 @@ BOOL CMyPaintDlg::OnInitDialog()
 
     if (!m_document.New(kDefaultCanvasWidth, kDefaultCanvasHeight))
         ShowError(L"캔버스를 만들지 못했습니다.");
-    m_tool = std::make_unique<CPencilTool>();
+    for (int i = 0; i < kToolCount; ++i)
+        m_tools[static_cast<size_t>(i)] = CreateTool(static_cast<ToolId>(i));
 
     m_statusBar.Create(WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, CRect(0, 0, 0, 0), this, IDC_STATUSBAR);
+
+    m_toolPanel.Create(this, IDC_TOOLPANEL);
+    m_toolPanel.SetSettings(&m_toolSettings);
+    m_toolPanel.onToolSelected = [this](ToolId tool) { SelectTool(tool); };
 
     m_canvas.Create(this, IDC_CANVAS);
     m_canvas.SetDocument(&m_document);
     m_canvas.SetToolSettings(&m_toolSettings);
-    m_canvas.SetTool(m_tool.get());
     m_canvas.onCursorMoved = [this](bool inside, CPoint pt) { UpdateCursorStatus(inside, pt); };
-    m_canvas.onCanvasChanged = [this]() { UpdateTitle(); };
+    m_canvas.onCanvasChanged = [this]() { OnCanvasEdited(); };
+    m_canvas.onColorPicked = [this]() { OnColorPicked(); };
+
+    SelectTool(ToolId::Pencil);
 
     SetInitialWindowPlacement();
     RecalcLayout();
@@ -77,6 +86,13 @@ BOOL CMyPaintDlg::OnInitDialog()
 
 BOOL CMyPaintDlg::PreTranslateMessage(MSG* pMsg)
 {
+    // 그리는 중 Esc: 지금 획을 취소한다.
+    if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE && m_canvas.IsStroking())
+    {
+        m_canvas.CancelStroke();
+        return TRUE;
+    }
+
     // 대화 상자는 단축키 테이블을 자동으로 처리하지 않으므로 직접 변환한다.
     if (m_hAccel != nullptr && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST
         && ::TranslateAccelerator(m_hWnd, m_hAccel, pMsg))
@@ -106,7 +122,8 @@ void CMyPaintDlg::SetInitialWindowPlacement()
 
 void CMyPaintDlg::RecalcLayout()
 {
-    if (m_canvas.GetSafeHwnd() == nullptr || m_statusBar.GetSafeHwnd() == nullptr)
+    if (m_canvas.GetSafeHwnd() == nullptr || m_statusBar.GetSafeHwnd() == nullptr
+        || m_toolPanel.GetSafeHwnd() == nullptr)
         return;
 
     // 상태 표시줄은 WM_SIZE를 받으면 스스로 부모 창 아래쪽에 붙는다.
@@ -120,9 +137,69 @@ void CMyPaintDlg::RecalcLayout()
     CRect statusRect;
     m_statusBar.GetWindowRect(&statusRect);
 
+    const int panelHeight = m_toolPanel.PreferredHeight();
+    m_toolPanel.MoveWindow(client.left, client.top, client.Width(), panelHeight);
+
     CRect canvasRect = client;
-    canvasRect.bottom = (std::max)(client.top, client.bottom - statusRect.Height());
+    canvasRect.top = client.top + panelHeight;
+    canvasRect.bottom = (std::max)(canvasRect.top, client.bottom - statusRect.Height());
     m_canvas.MoveWindow(canvasRect);
+}
+
+void CMyPaintDlg::SelectTool(ToolId tool)
+{
+    if (tool != ToolId::Picker)
+        m_previousTool = tool;
+    else if (m_currentTool != ToolId::Picker)
+        m_previousTool = m_currentTool;
+
+    m_currentTool = tool;
+    m_canvas.SetTool(m_tools[static_cast<size_t>(tool)].get());
+    m_toolPanel.SetCurrentTool(tool);
+}
+
+void CMyPaintDlg::OnColorPicked()
+{
+    m_toolPanel.Invalidate(FALSE);
+    SelectTool(m_previousTool); // 그림판처럼 색을 집으면 이전 도구로 돌아간다
+}
+
+void CMyPaintDlg::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
+{
+    CDialog::OnInitMenuPopup(pPopupMenu, nIndex, bSysMenu);
+    if (bSysMenu)
+        return;
+
+    // 대화 상자에는 ON_UPDATE_COMMAND_UI가 동작하지 않으므로 메뉴를 열 때 직접 갱신한다.
+    pPopupMenu->EnableMenuItem(ID_EDIT_UNDO, MF_BYCOMMAND | (m_document.CanUndo() ? MF_ENABLED : MF_GRAYED));
+    pPopupMenu->EnableMenuItem(ID_EDIT_REDO, MF_BYCOMMAND | (m_document.CanRedo() ? MF_ENABLED : MF_GRAYED));
+}
+
+void CMyPaintDlg::OnEditUndo()
+{
+    if (m_canvas.IsStroking())
+        return;
+    if (m_document.Undo())
+    {
+        m_canvas.Invalidate(FALSE);
+        UpdateTitle();
+    }
+}
+
+void CMyPaintDlg::OnEditRedo()
+{
+    if (m_canvas.IsStroking())
+        return;
+    if (m_document.Redo())
+    {
+        m_canvas.Invalidate(FALSE);
+        UpdateTitle();
+    }
+}
+
+void CMyPaintDlg::OnCanvasEdited()
+{
+    UpdateTitle();
 }
 
 void CMyPaintDlg::OnSize(UINT nType, int cx, int cy)

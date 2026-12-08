@@ -6,25 +6,34 @@ class CPaintDocument;
 
 // 캔버스를 표시하고 마우스 입력을 현재 도구에 전달하는 자식 창.
 // 화면(클라이언트) 좌표 ↔ 캔버스 좌표 변환은 이 클래스에서만 한다. (M3에서 스크롤/줌 추가)
+//
+// 한 번의 "획"(버튼 누름 → 끌기 → 뗌) 동안 도구가 바꾼 영역을 모아 두었다가,
+// 버튼을 떼면 문서에 확정(실행 취소 기록)하고, 취소하면 획 시작 전으로 되돌린다.
 class CCanvasView : public CWnd
 {
 public:
     BOOL Create(CWnd* parent, UINT id);
 
     void SetDocument(CPaintDocument* document) { m_document = document; }
-    void SetTool(ITool* tool) { m_tool = tool; }
-    void SetToolSettings(const ToolSettings* settings) { m_settings = settings; }
+    void SetTool(ITool* tool);
+    void SetToolSettings(ToolSettings* settings) { m_settings = settings; }
 
-    // 문서를 새로 만들거나 열었을 때 호출한다. 진행 중인 그리기를 멈추고 다시 그린다.
+    // 문서를 새로 만들거나 열었을 때, 실행 취소 등으로 캔버스 전체가 바뀌었을 때 호출한다.
     void OnDocumentReset();
+
+    bool IsStroking() const { return m_stroking; }
+    // 진행 중인 획을 버리고 획 시작 전 상태로 되돌린다. (Esc)
+    void CancelStroke();
 
     CPoint ClientToCanvas(CPoint pt) const;
     CRect CanvasToClient(const CRect& rect) const;
 
     // 커서가 움직일 때: (캔버스 안인지, 캔버스 좌표)
     std::function<void(bool, CPoint)> onCursorMoved;
-    // 도구가 캔버스를 바꿨을 때
+    // 획이 끝나 캔버스 변경이 확정됐을 때
     std::function<void()> onCanvasChanged;
+    // 스포이트가 색을 골랐을 때
+    std::function<void()> onColorPicked;
 
 protected:
     afx_msg void OnPaint();
@@ -50,12 +59,14 @@ private:
 
     void BeginStroke(MouseButton button, CPoint clientPt);
     void EndStroke(CPoint clientPt);
+    void ReleaseStrokeCapture();
 
     CPaintDocument* m_document = nullptr;
     ITool* m_tool = nullptr;
-    const ToolSettings* m_settings = nullptr;
+    ToolSettings* m_settings = nullptr;
 
     bool m_stroking = false;
     MouseButton m_strokeButton = MouseButton::Left;
+    CRect m_strokeDirty; // 이번 획에서 바뀐 캔버스 영역
     bool m_trackingLeave = false;
 };

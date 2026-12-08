@@ -2,6 +2,10 @@
 #include "Core/PaintDocument.h"
 #include "Utils/ImageIO.h"
 
+#ifdef _DEBUG
+#define new DEBUG_NEW
+#endif
+
 bool CPaintDocument::New(int width, int height)
 {
     CDib canvas;
@@ -10,7 +14,7 @@ bool CPaintDocument::New(int width, int height)
 
     m_canvas.Swap(canvas);
     m_path.Empty();
-    m_modified = false;
+    ResetHistory();
     return true;
 }
 
@@ -22,7 +26,7 @@ bool CPaintDocument::Open(const CString& path, CString& error)
 
     m_canvas.Swap(canvas);
     m_path = path;
-    m_modified = false;
+    ResetHistory();
     return true;
 }
 
@@ -32,7 +36,55 @@ bool CPaintDocument::SaveAs(const CString& path, CString& error)
         return false;
 
     m_path = path;
-    m_modified = false;
+    m_savedStateId = m_history.StateId();
+    return true;
+}
+
+void CPaintDocument::ResetHistory()
+{
+    m_shadow.CopyFrom(m_canvas);
+    m_history.Clear();
+    m_savedStateId = m_history.StateId();
+}
+
+void CPaintDocument::RestoreFromShadow(const CRect& rect)
+{
+    CRect r;
+    if (r.IntersectRect(&rect, m_canvas.Bounds()))
+        m_canvas.CopyRegionFrom(m_shadow, r);
+}
+
+bool CPaintDocument::CommitEdit(const CRect& dirty)
+{
+    CRect r;
+    if (!r.IntersectRect(&dirty, m_canvas.Bounds()))
+        return false;
+
+    std::vector<uint32_t> before = m_shadow.ReadRegion(r);
+    std::vector<uint32_t> after = m_canvas.ReadRegion(r);
+    if (before == after)
+        return false; // 같은 색으로 덧칠한 경우 등: 기록할 변경 없음
+
+    m_history.Push(std::make_unique<CRegionCommand>(r, std::move(before), std::move(after)));
+    m_shadow.CopyRegionFrom(m_canvas, r);
+    return true;
+}
+
+bool CPaintDocument::Undo()
+{
+    CRect changed;
+    if (!m_history.Undo(m_canvas, changed))
+        return false;
+    m_shadow.CopyRegionFrom(m_canvas, changed);
+    return true;
+}
+
+bool CPaintDocument::Redo()
+{
+    CRect changed;
+    if (!m_history.Redo(m_canvas, changed))
+        return false;
+    m_shadow.CopyRegionFrom(m_canvas, changed);
     return true;
 }
 
