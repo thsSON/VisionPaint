@@ -23,11 +23,12 @@
 #define ID_IMAGE_FLIP_HORIZONTAL        32776
 #define ID_IMAGE_FLIP_VERTICAL          32777
 #define ID_IMAGE_RESIZE                 32778
+#define ID_IMAGE_CROP                   32779
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        133
-#define _APS_NEXT_COMMAND_VALUE         32779
+#define _APS_NEXT_COMMAND_VALUE         32780
 #define _APS_NEXT_CONTROL_VALUE         1012
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

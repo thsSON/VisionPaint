@@ -29,7 +29,8 @@ namespace
     constexpr int kEditColorWidth = 58;
     constexpr int kSlotBackground = 2;
 
-    constexpr ToolId kDrawingTools[] = { ToolId::Pencil, ToolId::Brush, ToolId::Eraser, ToolId::Fill, ToolId::Picker };
+    constexpr ToolId kDrawingTools[] = { ToolId::Pencil, ToolId::Brush, ToolId::Eraser,
+                                         ToolId::Fill, ToolId::Picker, ToolId::Select };
     constexpr ToolId kShapeTools[] = { ToolId::Line, ToolId::Rectangle, ToolId::Ellipse };
     constexpr int kLineWidths[] = { 1, 3, 5, 8 };
 

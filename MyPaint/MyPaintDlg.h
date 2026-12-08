@@ -40,6 +40,12 @@ protected:
     afx_msg void OnImageBackgroundColor();
     afx_msg void OnImageTransparentBackground();
     afx_msg void OnImageResize();
+    afx_msg void OnImageCrop();
+    afx_msg void OnEditCut();
+    afx_msg void OnEditCopy();
+    afx_msg void OnEditPaste();
+    afx_msg void OnEditClear();
+    afx_msg void OnEditSelectAll();
     afx_msg void OnImageRotateRight();
     afx_msg void OnImageRotateLeft();
     afx_msg void OnImageRotate180();
@@ -63,6 +69,8 @@ private:
     void RunCanvasOperation(const wchar_t* name,
                             const std::function<ImageProc::Image(const ImageProc::ImageView&)>& operation);
     void ShowStatusMessage(const CString& text);
+    // 선택 영역 내용을 클립보드에 복사한다.
+    bool CopySelection();
     // 문서 내용이 바뀐 뒤(실행 취소, 열기 등) 화면 전체를 맞춘다.
     void RefreshDocumentView();
     void UpdateTitle();

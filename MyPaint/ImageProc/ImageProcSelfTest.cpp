@@ -109,6 +109,17 @@ namespace ImageProc
             check.Expect(clipped.Width() == 2 && clipped.Height() == 2, "Crop clips to image");
         }
 
+        // 캔버스 크기 바꾸기: 늘리면 원본 유지 + 나머지는 채움, 줄이면 왼쪽 위만 남음
+        {
+            Image pattern = MakePattern(3, 2);
+            Image grown = ResizeCanvas(pattern.View(), 5, 4, kTransparentPixel);
+            check.Expect(grown.Width() == 5 && grown.Height() == 4 && At(grown, 2, 1) == At(pattern, 2, 1)
+                             && At(grown, 3, 0) == kTransparentPixel && At(grown, 0, 2) == kTransparentPixel,
+                         "ResizeCanvas grow");
+            Image shrunk = ResizeCanvas(pattern.View(), 2, 1, 0);
+            check.Expect(shrunk == Crop(pattern.View(), Rect{ 0, 0, 2, 1 }), "ResizeCanvas shrink = crop");
+        }
+
         // Nearest 2배 확대: 각 픽셀이 2x2로 복제된다
         {
             Image pattern = MakePattern(3, 2);

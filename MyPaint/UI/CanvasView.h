@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Selection.h"
 #include "Tools/Tool.h"
 
 class CPaintDocument;
@@ -24,6 +25,17 @@ public:
     bool IsStroking() const { return m_stroking; }
     // 진행 중인 획을 버리고 획 시작 전 상태로 되돌린다. (Esc)
     void CancelStroke();
+
+    // 선택 영역. 명령(복사, 자르기 등)은 대화 상자가 처리하고, 이 창은 표시와 마우스 조작을 맡는다.
+    CSelection& Selection() { return m_selection; }
+    // 떠 있는 선택 영역을 내려놓고 선택을 해제한다. 문서가 바뀌었으면 true.
+    bool CommitSelection();
+    // 선택 영역의 내용을 지운다(투명하게). 문서가 바뀌었으면 true.
+    bool DeleteSelection();
+    void SelectAll();
+    void PasteFloating(ImageProc::Image&& image, CPoint topLeft);
+    // 선택 영역의 상태가 바뀐 뒤 호출한다. 이전과 지금 선택 영역 부분을 다시 그린다.
+    void NotifySelectionChanged();
 
     CPoint ClientToCanvas(CPoint pt) const;
     CRect CanvasToClient(const CRect& rect) const;
@@ -58,6 +70,7 @@ private:
     void DrawCanvas(CDC& dc, const CRect& clientRect);
     ToolContext MakeContext();
     void InvalidateCanvasRect(const CRect& canvasRect);
+    void DrawSelectionFrame(CDC& dc);
 
     void BeginStroke(MouseButton button, CPoint clientPt);
     void EndStroke(CPoint clientPt);
@@ -71,5 +84,7 @@ private:
     MouseButton m_strokeButton = MouseButton::Left;
     CRect m_strokeDirty; // 이번 획에서 바뀐 캔버스 영역
     std::vector<uint32_t> m_composeBuffer; // 화면 합성용 (매번 할당하지 않도록 재사용)
+    CSelection m_selection;
+    CRect m_drawnSelection; // 마지막으로 그린 선택 영역 (지울 때 다시 그릴 범위)
     bool m_trackingLeave = false;
 };

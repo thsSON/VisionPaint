@@ -1,6 +1,7 @@
 #pragma once
 
 class CPaintDocument;
+class CSelection;
 
 enum class MouseButton
 {
@@ -18,8 +19,9 @@ enum class ToolId
     Line,
     Rectangle,
     Ellipse,
+    Select,
 };
-constexpr int kToolCount = 8;
+constexpr int kToolCount = 9;
 
 // 도구 패널에서 고르는 값. 모든 도구가 공유한다.
 struct ToolSettings
@@ -46,6 +48,11 @@ struct ToolContext
     // 스포이트가 색을 골랐을 때
     std::function<void()> colorPicked;
 
+    // 선택 도구용: 선택 영역 상태, 선택 영역이 바뀌었을 때(화면 갱신), 선택 영역 작업으로 문서가 바뀌었을 때
+    CSelection& selection;
+    std::function<void()> selectionChanged;
+    std::function<void()> documentChanged;
+
     COLORREF ActiveColor() const
     {
         return button == MouseButton::Left ? settings.primaryColor : settings.secondaryColor;
@@ -63,6 +70,9 @@ public:
     virtual void OnBegin(ToolContext& ctx, CPoint pt) = 0;
     virtual void OnDrag(ToolContext& ctx, CPoint pt) = 0;
     virtual void OnEnd(ToolContext& ctx, CPoint pt) = 0;
+
+    // 선택 영역을 다루는 도구인지 (커서 모양, 도구를 바꿀 때 선택 영역 내려놓기)
+    virtual bool UsesSelection() const { return false; }
 };
 
 std::unique_ptr<ITool> CreateTool(ToolId id);

@@ -3,6 +3,7 @@
 #include "MyPaintDlg.h"
 #include "ImageProc/Geometry.h"
 #include "UI/ResizeDlg.h"
+#include "Utils/Clipboard.h"
 #include "Utils/ImageIO.h"
 
 #include <chrono>
@@ -42,6 +43,12 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_COMMAND(ID_IMAGE_BACKGROUND_COLOR, &CMyPaintDlg::OnImageBackgroundColor)
     ON_COMMAND(ID_IMAGE_TRANSPARENT_BACKGROUND, &CMyPaintDlg::OnImageTransparentBackground)
     ON_COMMAND(ID_IMAGE_RESIZE, &CMyPaintDlg::OnImageResize)
+    ON_COMMAND(ID_IMAGE_CROP, &CMyPaintDlg::OnImageCrop)
+    ON_COMMAND(ID_EDIT_CUT, &CMyPaintDlg::OnEditCut)
+    ON_COMMAND(ID_EDIT_COPY, &CMyPaintDlg::OnEditCopy)
+    ON_COMMAND(ID_EDIT_PASTE, &CMyPaintDlg::OnEditPaste)
+    ON_COMMAND(ID_EDIT_CLEAR, &CMyPaintDlg::OnEditClear)
+    ON_COMMAND(ID_EDIT_SELECT_ALL, &CMyPaintDlg::OnEditSelectAll)
     ON_COMMAND(ID_IMAGE_ROTATE_RIGHT, &CMyPaintDlg::OnImageRotateRight)
     ON_COMMAND(ID_IMAGE_ROTATE_LEFT, &CMyPaintDlg::OnImageRotateLeft)
     ON_COMMAND(ID_IMAGE_ROTATE_180, &CMyPaintDlg::OnImageRotate180)
@@ -111,10 +118,19 @@ BOOL CMyPaintDlg::OnInitDialog()
 BOOL CMyPaintDlg::PreTranslateMessage(MSG* pMsg)
 {
     // 그리는 중 Esc: 지금 획을 취소한다.
-    if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE && m_canvas.IsStroking())
+    // Esc: 그리는 중이면 지금 획을 취소하고, 선택 영역이 있으면 내려놓고 선택을 해제한다.
+    if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE)
     {
-        m_canvas.CancelStroke();
-        return TRUE;
+        if (m_canvas.IsStroking())
+        {
+            m_canvas.CancelStroke();
+            return TRUE;
+        }
+        if (m_canvas.Selection().IsActive())
+        {
+            m_canvas.CommitSelection();
+            return TRUE;
+        }
     }
 
     // 대화 상자는 단축키 테이블을 자동으로 처리하지 않으므로 직접 변환한다.
@@ -172,6 +188,9 @@ void CMyPaintDlg::RecalcLayout()
 
 void CMyPaintDlg::SelectTool(ToolId tool)
 {
+    // 다른 도구로 바꾸면 떠 있는 선택 영역을 내려놓는다. (그림판과 같은 동작)
+    if (tool != ToolId::Select)
+        m_canvas.CommitSelection();
     if (tool != ToolId::Picker)
         m_previousTool = tool;
     else if (m_currentTool != ToolId::Picker)
@@ -197,6 +216,12 @@ void CMyPaintDlg::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
     // 대화 상자에는 ON_UPDATE_COMMAND_UI가 동작하지 않으므로 메뉴를 열 때 직접 갱신한다.
     pPopupMenu->EnableMenuItem(ID_EDIT_UNDO, MF_BYCOMMAND | (m_document.CanUndo() ? MF_ENABLED : MF_GRAYED));
     pPopupMenu->EnableMenuItem(ID_EDIT_REDO, MF_BYCOMMAND | (m_document.CanRedo() ? MF_ENABLED : MF_GRAYED));
+    const UINT selectionState = MF_BYCOMMAND | (m_canvas.Selection().IsActive() ? MF_ENABLED : MF_GRAYED);
+    pPopupMenu->EnableMenuItem(ID_EDIT_CUT, selectionState);
+    pPopupMenu->EnableMenuItem(ID_EDIT_COPY, selectionState);
+    pPopupMenu->EnableMenuItem(ID_EDIT_CLEAR, selectionState);
+    pPopupMenu->EnableMenuItem(ID_IMAGE_CROP, selectionState);
+    pPopupMenu->EnableMenuItem(ID_EDIT_PASTE, MF_BYCOMMAND | (Clipboard::HasImage() ? MF_ENABLED : MF_GRAYED));
     pPopupMenu->CheckMenuItem(ID_IMAGE_TRANSPARENT_BACKGROUND,
                               MF_BYCOMMAND | (m_document.Background().transparent ? MF_CHECKED : MF_UNCHECKED));
 }
@@ -232,12 +257,19 @@ void CMyPaintDlg::RunCanvasOperation(const wchar_t* name,
     if (m_canvas.IsStroking() || !m_document.Canvas().IsValid())
         return;
 
+    // 선택 영역이 있으면 그 부분에만 적용한다. (그림판과 같은 동작)
+    CSelection& selection = m_canvas.Selection();
+    const bool onSelection = selection.IsActive();
+
     CWaitCursor wait;
     const auto start = std::chrono::steady_clock::now();
     bool ok = false;
     try
     {
-        ok = m_document.ReplaceCanvas(operation(m_document.Canvas().View()));
+        if (onSelection)
+            ok = selection.Transform(m_document, operation);
+        else
+            ok = m_document.ReplaceCanvas(operation(m_document.Canvas().View()));
     }
     catch (const std::bad_alloc&)
     {
@@ -251,12 +283,19 @@ void CMyPaintDlg::RunCanvasOperation(const wchar_t* name,
         return;
     }
 
-    m_canvas.OnDocumentReset();
-    RefreshDocumentView();
-    UpdateCanvasSizeStatus();
-
     CString message;
-    message.Format(L"%s: %.1f ms", name, ms);
+    if (onSelection)
+    {
+        m_canvas.NotifySelectionChanged();
+        message.Format(L"%s (선택 영역): %.1f ms", name, ms);
+    }
+    else
+    {
+        m_canvas.OnDocumentReset();
+        RefreshDocumentView();
+        UpdateCanvasSizeStatus();
+        message.Format(L"%s: %.1f ms", name, ms);
+    }
     ShowStatusMessage(message);
 }
 
@@ -270,8 +309,10 @@ void CMyPaintDlg::OnImageResize()
     if (m_canvas.IsStroking() || !m_document.Canvas().IsValid())
         return;
 
-    CResizeDlg dialog(m_document.Canvas().Size(), this);
-    if (dialog.DoModal() != IDOK || dialog.ResultSize() == m_document.Canvas().Size())
+    const CSelection& selection = m_canvas.Selection();
+    const CSize original = selection.IsActive() ? selection.Rect().Size() : m_document.Canvas().Size();
+    CResizeDlg dialog(original, this);
+    if (dialog.DoModal() != IDOK || dialog.ResultSize() == original)
         return;
 
     const CSize size = dialog.ResultSize();
@@ -280,6 +321,117 @@ void CMyPaintDlg::OnImageResize()
                        [&](const ImageProc::ImageView& src) {
                            return ImageProc::Resize(src, size.cx, size.cy, interpolation);
                        });
+}
+
+void CMyPaintDlg::OnImageCrop()
+{
+    CSelection& selection = m_canvas.Selection();
+    if (m_canvas.IsStroking() || !selection.IsActive())
+        return;
+
+    ImageProc::Image content;
+    try
+    {
+        content = selection.Content(m_document);
+    }
+    catch (const std::bad_alloc&)
+    {
+        ShowError(L"자르기: 메모리가 부족해 작업하지 못했습니다.");
+        return;
+    }
+    if (!content.IsValid())
+        return;
+
+    m_canvas.CommitSelection();
+    RunCanvasOperation(L"선택 영역으로 자르기",
+                       [&content](const ImageProc::ImageView&) { return std::move(content); });
+}
+
+bool CMyPaintDlg::CopySelection()
+{
+    CSelection& selection = m_canvas.Selection();
+    if (!selection.IsActive())
+        return false;
+
+    try
+    {
+        const ImageProc::Image content = selection.Content(m_document);
+        if (!Clipboard::CopyImage(m_hWnd, content, m_document.Background().FlattenColor()))
+        {
+            ShowError(L"클립보드에 복사하지 못했습니다.");
+            return false;
+        }
+        CString message;
+        message.Format(L"복사: %d × %dpx", content.Width(), content.Height());
+        ShowStatusMessage(message);
+        return true;
+    }
+    catch (const std::bad_alloc&)
+    {
+        ShowError(L"복사: 메모리가 부족해 작업하지 못했습니다.");
+        return false;
+    }
+}
+
+void CMyPaintDlg::OnEditCopy()
+{
+    if (!m_canvas.IsStroking())
+        CopySelection();
+}
+
+void CMyPaintDlg::OnEditCut()
+{
+    if (!m_canvas.IsStroking() && CopySelection())
+        m_canvas.DeleteSelection();
+}
+
+void CMyPaintDlg::OnEditClear()
+{
+    if (!m_canvas.IsStroking())
+        m_canvas.DeleteSelection();
+}
+
+void CMyPaintDlg::OnEditSelectAll()
+{
+    if (m_canvas.IsStroking())
+        return;
+    SelectTool(ToolId::Select);
+    m_canvas.SelectAll();
+}
+
+void CMyPaintDlg::OnEditPaste()
+{
+    if (m_canvas.IsStroking())
+        return;
+
+    ImageProc::Image image;
+    if (!Clipboard::PasteImage(m_hWnd, image))
+    {
+        ShowError(L"클립보드에 붙여넣을 수 있는 그림이 없습니다.");
+        return;
+    }
+
+    // 붙여넣는 그림이 캔버스보다 크면 그림판처럼 캔버스를 늘릴지 묻는다.
+    m_canvas.CommitSelection();
+    const CDib& canvas = m_document.Canvas();
+    if (image.Width() > canvas.Width() || image.Height() > canvas.Height())
+    {
+        const int answer = MessageBox(L"붙여넣는 그림이 캔버스보다 큽니다.\n캔버스를 그림 크기에 맞게 늘릴까요?",
+                                      L"MyPaint", MB_YESNOCANCEL | MB_ICONQUESTION);
+        if (answer == IDCANCEL)
+            return;
+        if (answer == IDYES)
+        {
+            const int width = (std::max)(image.Width(), canvas.Width());
+            const int height = (std::max)(image.Height(), canvas.Height());
+            RunCanvasOperation(L"캔버스 늘리기", [width, height](const ImageProc::ImageView& src) {
+                return ImageProc::ResizeCanvas(src, width, height, ImageProc::kTransparentPixel);
+            });
+        }
+    }
+
+    SelectTool(ToolId::Select);
+    m_canvas.PasteFloating(std::move(image), CPoint(0, 0));
 }
 
 void CMyPaintDlg::OnImageRotateRight()
@@ -323,6 +475,7 @@ void CMyPaintDlg::OnImageFlipVertical()
 
 void CMyPaintDlg::ApplyBackground(const CanvasBackground& background)
 {
+    m_canvas.CommitSelection();
     if (m_document.SetBackground(background))
         RefreshDocumentView();
 }
@@ -338,6 +491,7 @@ void CMyPaintDlg::OnEditUndo()
 {
     if (m_canvas.IsStroking())
         return;
+    m_canvas.CommitSelection(); // 옮기던 선택 영역을 먼저 확정해야 그 이동이 취소된다
     if (m_document.Undo())
         RefreshDocumentView();
 }
@@ -346,6 +500,7 @@ void CMyPaintDlg::OnEditRedo()
 {
     if (m_canvas.IsStroking())
         return;
+    m_canvas.CommitSelection();
     if (m_document.Redo())
         RefreshDocumentView();
 }
@@ -423,6 +578,7 @@ void CMyPaintDlg::OnFileSaveAs()
 
 bool CMyPaintDlg::SaveDocument(bool askPath)
 {
+    m_canvas.CommitSelection(); // 떠 있는 선택 영역도 저장 결과에 포함한다
     CString path = m_document.Path();
 
     if (askPath || path.IsEmpty() || !ImageIO::IsSupportedExtension(path))
@@ -451,6 +607,7 @@ bool CMyPaintDlg::SaveDocument(bool askPath)
 
 bool CMyPaintDlg::ConfirmDiscardChanges()
 {
+    m_canvas.CommitSelection();
     if (!m_document.IsModified())
         return true;
 

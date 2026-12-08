@@ -38,6 +38,30 @@ namespace Pixel
         };
         return mix(16) | mix(8) | mix(0);
     }
+
+    // top을 bottom 위에 겹친 결과. 둘 다 투명도를 가질 수 있다. (선택 영역 내려놓기, 붙여넣기)
+    inline uint32_t Composite(uint32_t top, uint32_t bottom)
+    {
+        const uint32_t ta = top >> 24;
+        if (ta == 0)
+            return top;
+        if (ta == 255)
+            return bottom;
+        const uint32_t tb = bottom >> 24;
+        if (tb == 0)
+            return Over(top, bottom);
+
+        // 불투명도 oa, ob로 계산: o = oa + ob × (1 - oa)
+        const uint32_t oa = 255 - ta;
+        const uint32_t obPart = ((255 - tb) * ta + 127) / 255; // ob × (1 - oa)
+        const uint32_t o = oa + obPart;
+        if (o == 0)
+            return kTransparent;
+        auto mix = [&](int shift) {
+            return ((((top >> shift) & 0xFF) * oa + ((bottom >> shift) & 0xFF) * obPart + o / 2) / o) << shift;
+        };
+        return ((255 - o) << 24) | mix(16) | mix(8) | mix(0);
+    }
 }
 
 // 32bpp top-down DIB Section 래퍼.

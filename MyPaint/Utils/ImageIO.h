@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ImageProc/ImageView.h"
+
 class CDib;
 struct CanvasBackground;
 
@@ -12,6 +14,13 @@ namespace ImageIO
     // 확장자(.png/.jpg/.jpeg/.bmp/.gif/.tif/.tiff)로 형식을 정한다.
     // 배경이 투명이고 PNG/TIFF면 투명도를 담아 32bpp로, 그 밖에는 배경과 합성해 24bpp로 저장한다.
     bool Save(const CString& path, const CDib& image, const CanvasBackground& background, CString& error);
+
+    // 메모리에 있는 그림 파일(PNG 등)을 캔버스 형식으로 읽는다. (클립보드의 "PNG" 형식)
+    bool DecodeMemory(const void* data, size_t size, ImageProc::Image& out);
+    // GDI 비트맵을 읽는다. (클립보드의 CF_BITMAP, 불투명)
+    bool DecodeHBitmap(HBITMAP bitmap, ImageProc::Image& out);
+    // 투명도를 담은 PNG로 인코딩한 GlobalAlloc 메모리. 실패하면 nullptr. (클립보드에 넘기면 소유권도 넘어간다)
+    HGLOBAL EncodePng(const ImageProc::Image& image);
 
     bool IsSupportedExtension(const CString& path);
 

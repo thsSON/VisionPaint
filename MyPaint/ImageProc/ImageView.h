@@ -68,6 +68,9 @@ namespace ImageProc
             return ImageView{ reinterpret_cast<uint8_t*>(m_pixels.data()), m_width, m_height, m_width * 4 };
         }
 
+        const uint32_t* Row(int y) const { return m_pixels.data() + static_cast<size_t>(y) * m_width; }
+        uint32_t* Row(int y) { return m_pixels.data() + static_cast<size_t>(y) * m_width; }
+
         const std::vector<uint32_t>& Pixels() const { return m_pixels; }
         // 픽셀 벡터를 넘겨주고 빈 이미지가 된다. (복사 없이 실행 취소 기록 등으로 옮길 때)
         std::vector<uint32_t> ReleasePixels()

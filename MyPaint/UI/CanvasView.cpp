@@ -54,6 +54,8 @@ void CCanvasView::OnDocumentReset()
         m_strokeDirty.SetRectEmpty();
         ReleaseStrokeCapture();
     }
+    m_selection.Reset(); // 문서가 바뀌었으므로 기록 없이 버린다
+    m_drawnSelection.SetRectEmpty();
     Invalidate(FALSE);
 }
 
@@ -117,7 +119,66 @@ ToolContext CCanvasView::MakeContext()
             if (onColorPicked)
                 onColorPicked();
         },
+        m_selection,
+        [this]() { NotifySelectionChanged(); },
+        [this]() {
+            if (onCanvasChanged)
+                onCanvasChanged();
+        },
     };
+}
+
+void CCanvasView::NotifySelectionChanged()
+{
+    // 테두리는 선택 영역 바깥 1px에 그리므로 넉넉히 늘려서 다시 그린다.
+    CRect now = m_selection.Rect();
+    if (!now.IsRectEmpty())
+        now.InflateRect(2, 2);
+    CRect dirty;
+    dirty.UnionRect(&m_drawnSelection, &now);
+    m_drawnSelection = now;
+    if (!dirty.IsRectEmpty())
+        InvalidateCanvasRect(dirty);
+}
+
+bool CCanvasView::CommitSelection()
+{
+    if (!m_selection.IsActive() || m_document == nullptr)
+        return false;
+    const bool changed = m_selection.Drop(*m_document);
+    NotifySelectionChanged();
+    if (changed && onCanvasChanged)
+        onCanvasChanged();
+    return changed;
+}
+
+bool CCanvasView::DeleteSelection()
+{
+    if (!m_selection.IsActive() || m_document == nullptr)
+        return false;
+    const CRect area = m_selection.Rect();
+    const bool changed = m_selection.Delete(*m_document);
+    InvalidateCanvasRect(area);
+    NotifySelectionChanged();
+    if (changed && onCanvasChanged)
+        onCanvasChanged();
+    return changed;
+}
+
+void CCanvasView::SelectAll()
+{
+    if (!HasCanvas())
+        return;
+    CommitSelection();
+    m_selection.SetRect(m_document->Canvas().Bounds());
+    NotifySelectionChanged();
+}
+
+void CCanvasView::PasteFloating(ImageProc::Image&& image, CPoint topLeft)
+{
+    CommitSelection();
+    m_selection.SetFloating(std::move(image), topLeft);
+    NotifySelectionChanged();
 }
 
 void CCanvasView::InvalidateCanvasRect(const CRect& canvasRect)
@@ -149,6 +210,8 @@ void CCanvasView::OnPaint()
     CRect visible;
     if (HasCanvas() && visible.IntersectRect(CanvasRectInClient(), &dc.m_ps.rcPaint))
         DrawCanvas(memDC, visible);
+    if (HasCanvas())
+        DrawSelectionFrame(memDC);
 
     dc.BitBlt(0, 0, client.Width(), client.Height(), &memDC, 0, 0, SRCCOPY);
     memDC.SelectObject(oldBitmap);
@@ -190,6 +253,25 @@ void CCanvasView::DrawCanvas(CDC& dc, const CRect& clientRect)
         }
     }
 
+    // 떠 있는 선택 영역을 캔버스 위에 겹쳐 보인다. (캔버스에는 내려놓을 때 쓴다)
+    CRect floatArea;
+    if (m_selection.IsFloating() && floatArea.IntersectRect(&src, &m_selection.Rect()))
+    {
+        const ImageProc::Image& floating = m_selection.Floating();
+        const CRect& at = m_selection.Rect();
+        for (int cy = floatArea.top; cy < floatArea.bottom; ++cy)
+        {
+            const uint32_t* in = floating.Row(cy - at.top);
+            uint32_t* out = &m_composeBuffer[static_cast<size_t>(cy - src.top) * width];
+            for (int cx = floatArea.left; cx < floatArea.right; ++cx)
+            {
+                const uint32_t p = in[cx - at.left];
+                if ((p >> 24) != 255)
+                    out[cx - src.left] = Pixel::Over(p, out[cx - src.left]);
+            }
+        }
+    }
+
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = width;
@@ -199,6 +281,26 @@ void CCanvasView::DrawCanvas(CDC& dc, const CRect& clientRect)
     bi.bmiHeader.biCompression = BI_RGB;
     ::SetDIBitsToDevice(dc.GetSafeHdc(), clientRect.left, clientRect.top, width, height, 0, 0, 0, height,
                         m_composeBuffer.data(), &bi, DIB_RGB_COLORS);
+}
+
+void CCanvasView::DrawSelectionFrame(CDC& dc)
+{
+    if (!m_selection.IsActive())
+        return;
+
+    // 선택한 픽셀을 가리지 않도록 바깥쪽 1px에 흰 바탕의 검은 점선을 그린다.
+    CRect frame = CanvasToClient(m_selection.Rect());
+    frame.InflateRect(1, 1);
+    CPen pen(PS_DOT, 1, RGB(0, 0, 0));
+    CPen* oldPen = dc.SelectObject(&pen);
+    CGdiObject* oldBrush = dc.SelectStockObject(NULL_BRUSH);
+    const int oldMode = dc.SetBkMode(OPAQUE);
+    const COLORREF oldBk = dc.SetBkColor(RGB(255, 255, 255));
+    dc.Rectangle(frame);
+    dc.SetBkColor(oldBk);
+    dc.SetBkMode(oldMode);
+    dc.SelectObject(oldBrush);
+    dc.SelectObject(oldPen);
 }
 
 BOOL CCanvasView::OnEraseBkgnd(CDC* /*pDC*/)
@@ -327,7 +429,10 @@ BOOL CCanvasView::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
         ::GetCursorPos(&pt);
         ScreenToClient(&pt);
         const bool overCanvas = m_stroking || CanvasRectInClient().PtInRect(pt);
-        ::SetCursor(::LoadCursor(nullptr, overCanvas ? IDC_CROSS : IDC_ARROW));
+        const bool overSelection = m_tool != nullptr && m_tool->UsesSelection() && m_selection.IsActive()
+            && m_selection.Rect().PtInRect(ClientToCanvas(pt));
+        LPCWSTR cursor = overSelection ? IDC_SIZEALL : overCanvas ? IDC_CROSS : IDC_ARROW;
+        ::SetCursor(::LoadCursor(nullptr, cursor));
         return TRUE;
     }
     return CWnd::OnSetCursor(pWnd, nHitTest, message);

@@ -6,6 +6,7 @@
 #include "Tools/FillTool.h"
 #include "Tools/PencilTool.h"
 #include "Tools/PickerTool.h"
+#include "Tools/SelectTool.h"
 #include "Tools/ShapeTool.h"
 
 CDC* ToolContext::CanvasDC() const
@@ -25,6 +26,7 @@ std::unique_ptr<ITool> CreateTool(ToolId id)
     case ToolId::Line:      return std::make_unique<CShapeTool>(ShapeKind::Line);
     case ToolId::Rectangle: return std::make_unique<CShapeTool>(ShapeKind::Rectangle);
     case ToolId::Ellipse:   return std::make_unique<CShapeTool>(ShapeKind::Ellipse);
+    case ToolId::Select:    return std::make_unique<CSelectTool>();
     }
     ASSERT(FALSE);
     return nullptr;
@@ -42,6 +44,7 @@ const wchar_t* ToolName(ToolId id)
     case ToolId::Line:      return L"직선";
     case ToolId::Rectangle: return L"사각형";
     case ToolId::Ellipse:   return L"타원";
+    case ToolId::Select:    return L"선택";
     }
     return L"";
 }

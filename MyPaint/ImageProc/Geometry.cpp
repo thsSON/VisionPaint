@@ -139,6 +139,22 @@ namespace ImageProc
         return result;
     }
 
+    Image ResizeCanvas(const ImageView& src, int width, int height, uint32_t fill)
+    {
+        if (width <= 0 || height <= 0)
+            return Image();
+
+        Image result(width, height, fill);
+        const int copyWidth = (std::min)(width, src.width);
+        const int copyHeight = (std::min)(height, src.height);
+        for (int y = 0; y < copyHeight; ++y)
+        {
+            const uint32_t* in = src.Row(y);
+            std::copy(in, in + copyWidth, result.Row(y));
+        }
+        return result;
+    }
+
     Image Resize(const ImageView& src, int width, int height, Interpolation interpolation)
     {
         if (!src.IsValid() || width <= 0 || height <= 0)

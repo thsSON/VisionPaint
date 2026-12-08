@@ -4,6 +4,9 @@
 #include "Core/Dib.h"
 
 #include <gdiplus.h>
+#include <shlwapi.h>
+
+#pragma comment(lib, "shlwapi.lib")
 
 namespace
 {
@@ -55,6 +58,59 @@ namespace
         return false;
     }
 
+    // GDI+ 비트맵을 캔버스 형식(투명도 = 255 - 알파)으로 읽는다. dst는 width * height개.
+    bool ReadPixels(Gdiplus::Bitmap& bitmap, uint32_t* dst, bool& hasTransparency)
+    {
+        const UINT width = bitmap.GetWidth();
+        const UINT height = bitmap.GetHeight();
+        Gdiplus::Rect rect(0, 0, static_cast<INT>(width), static_cast<INT>(height));
+        Gdiplus::BitmapData data{};
+        if (bitmap.LockBits(&rect, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &data) != Gdiplus::Ok)
+            return false;
+
+        hasTransparency = false;
+        const auto* srcBase = static_cast<const uint8_t*>(data.Scan0);
+        for (UINT y = 0; y < height; ++y)
+        {
+            const auto* src = reinterpret_cast<const uint32_t*>(srcBase + static_cast<ptrdiff_t>(y) * data.Stride);
+            uint32_t* row = dst + static_cast<size_t>(y) * width;
+            for (UINT x = 0; x < width; ++x)
+            {
+                const uint32_t argb = src[x];
+                const uint32_t alpha = argb >> 24;
+                row[x] = alpha == 0 ? Pixel::kTransparent : (((255 - alpha) << 24) | (argb & 0x00FFFFFFu));
+                if (alpha != 255)
+                    hasTransparency = true;
+            }
+        }
+        bitmap.UnlockBits(&data);
+        return true;
+    }
+
+    bool IsSupportedSize(UINT width, UINT height)
+    {
+        return width > 0 && height > 0 && static_cast<long long>(width) * height <= CDib::kMaxPixels;
+    }
+
+    bool DecodeBitmap(Gdiplus::Bitmap& bitmap, ImageProc::Image& out)
+    {
+        if (bitmap.GetLastStatus() != Gdiplus::Ok || !IsSupportedSize(bitmap.GetWidth(), bitmap.GetHeight()))
+            return false;
+        try
+        {
+            ImageProc::Image image(static_cast<int>(bitmap.GetWidth()), static_cast<int>(bitmap.GetHeight()));
+            bool hasTransparency = false;
+            if (!ReadPixels(bitmap, image.Row(0), hasTransparency))
+                return false;
+            out = std::move(image);
+            return true;
+        }
+        catch (const std::bad_alloc&)
+        {
+            return false;
+        }
+    }
+
     // 투명도를 파일에 담을 수 있는 형식
     bool SupportsAlpha(const wchar_t* mimeType)
     {
@@ -75,7 +131,7 @@ namespace ImageIO
 
         const UINT width = bitmap.GetWidth();
         const UINT height = bitmap.GetHeight();
-        if (width == 0 || height == 0 || static_cast<long long>(width) * height > CDib::kMaxPixels)
+        if (!IsSupportedSize(width, height))
         {
             error.Format(L"이미지 크기(%u × %u)를 지원하지 않습니다.", width, height);
             return false;
@@ -88,35 +144,11 @@ namespace ImageIO
             return false;
         }
 
-        Gdiplus::Rect rect(0, 0, static_cast<INT>(width), static_cast<INT>(height));
-        Gdiplus::BitmapData data{};
-        if (bitmap.LockBits(&rect, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &data) != Gdiplus::Ok)
+        if (!ReadPixels(bitmap, reinterpret_cast<uint32_t*>(image.Bits()), hasTransparency))
         {
             error.Format(L"이미지 픽셀을 읽지 못했습니다.\n\n%s", path.GetString());
             return false;
         }
-
-        // GDI+의 ARGB(직선 알파)를 캔버스 형식(투명도 = 255 - 알파)으로 바꾼다.
-        hasTransparency = false;
-        auto* dstBase = reinterpret_cast<uint32_t*>(image.Bits());
-        const auto* srcBase = static_cast<const uint8_t*>(data.Scan0);
-        for (UINT y = 0; y < height; ++y)
-        {
-            const auto* src = reinterpret_cast<const uint32_t*>(srcBase + static_cast<ptrdiff_t>(y) * data.Stride);
-            uint32_t* dst = dstBase + static_cast<size_t>(y) * width;
-            for (UINT x = 0; x < width; ++x)
-            {
-                const uint32_t argb = src[x];
-                const uint32_t alpha = argb >> 24;
-                if (alpha == 0)
-                    dst[x] = Pixel::kTransparent;
-                else
-                    dst[x] = ((255 - alpha) << 24) | (argb & 0x00FFFFFFu);
-                if (alpha != 255)
-                    hasTransparency = true;
-            }
-        }
-        bitmap.UnlockBits(&data);
 
         out.Swap(image);
         return true;
@@ -203,6 +235,60 @@ namespace ImageIO
             return false;
         }
         return true;
+    }
+
+    bool DecodeMemory(const void* data, size_t size, ImageProc::Image& out)
+    {
+        if (data == nullptr || size == 0 || size > UINT_MAX)
+            return false;
+        IStream* stream = ::SHCreateMemStream(static_cast<const BYTE*>(data), static_cast<UINT>(size));
+        if (stream == nullptr)
+            return false;
+        bool ok = false;
+        {
+            Gdiplus::Bitmap bitmap(stream, FALSE);
+            ok = DecodeBitmap(bitmap, out);
+        }
+        stream->Release();
+        return ok;
+    }
+
+    bool DecodeHBitmap(HBITMAP bitmapHandle, ImageProc::Image& out)
+    {
+        Gdiplus::Bitmap bitmap(bitmapHandle, nullptr);
+        return DecodeBitmap(bitmap, out);
+    }
+
+    HGLOBAL EncodePng(const ImageProc::Image& image)
+    {
+        CLSID encoder{};
+        if (!image.IsValid() || !FindEncoder(L"image/png", encoder))
+            return nullptr;
+
+        // 캔버스 형식 → GDI+ ARGB(직선 알파)
+        std::vector<uint32_t> argb(image.Pixels().size());
+        for (size_t i = 0; i < argb.size(); ++i)
+        {
+            const uint32_t p = image.Pixels()[i];
+            argb[i] = ((255 - (p >> 24)) << 24) | (p & 0x00FFFFFFu);
+        }
+        Gdiplus::Bitmap bitmap(image.Width(), image.Height(), image.Width() * 4, PixelFormat32bppARGB,
+                               reinterpret_cast<BYTE*>(argb.data()));
+
+        IStream* stream = nullptr;
+        if (FAILED(::CreateStreamOnHGlobal(nullptr, FALSE, &stream)))
+            return nullptr;
+        // fDeleteOnRelease = FALSE: 스트림을 해제해도 메모리는 남는다. 실패하면 직접 해제한다.
+        const bool saved = bitmap.Save(stream, &encoder, nullptr) == Gdiplus::Ok;
+        HGLOBAL memory = nullptr;
+        ::GetHGlobalFromStream(stream, &memory);
+        stream->Release();
+        if (!saved && memory != nullptr)
+        {
+            ::GlobalFree(memory);
+            memory = nullptr;
+        }
+        return memory;
     }
 
     bool IsSupportedExtension(const CString& path)

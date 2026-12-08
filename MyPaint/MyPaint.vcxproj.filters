@@ -33,6 +33,9 @@
     <ClInclude Include="Core\CanvasBackground.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\CommandHistory.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\Dib.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="Core\Selection.h"><Filter>Core</Filter></ClInclude>
+    <ClInclude Include="Tools\SelectTool.h"><Filter>Tools</Filter></ClInclude>
+    <ClInclude Include="Utils\Clipboard.h"><Filter>Utils</Filter></ClInclude>
     <ClInclude Include="Core\PaintDocument.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Tools\BrushTool.h"><Filter>Tools</Filter></ClInclude>
     <ClInclude Include="Tools\EraserTool.h"><Filter>Tools</Filter></ClInclude>
@@ -56,6 +59,9 @@
     <ClCompile Include="pch.cpp"><Filter>App</Filter></ClCompile>
     <ClCompile Include="Core\CommandHistory.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="Core\Dib.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="Core\Selection.cpp"><Filter>Core</Filter></ClCompile>
+    <ClCompile Include="Tools\SelectTool.cpp"><Filter>Tools</Filter></ClCompile>
+    <ClCompile Include="Utils\Clipboard.cpp"><Filter>Utils</Filter></ClCompile>
     <ClCompile Include="Core\PaintDocument.cpp"><Filter>Core</Filter></ClCompile>
     <ClCompile Include="Tools\BrushTool.cpp"><Filter>Tools</Filter></ClCompile>
     <ClCompile Include="Tools\EraserTool.cpp"><Filter>Tools</Filter></ClCompile>

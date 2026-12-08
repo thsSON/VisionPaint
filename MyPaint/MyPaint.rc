@@ -95,9 +95,17 @@ BEGIN
     BEGIN
         MENUITEM "실행 취소(&U)\tCtrl+Z",                  ID_EDIT_UNDO
         MENUITEM "다시 실행(&R)\tCtrl+Y",                  ID_EDIT_REDO
+        MENUITEM SEPARATOR
+        MENUITEM "잘라내기(&T)	Ctrl+X",                   ID_EDIT_CUT
+        MENUITEM "복사(&C)	Ctrl+C",                       ID_EDIT_COPY
+        MENUITEM "붙여넣기(&P)	Ctrl+V",                   ID_EDIT_PASTE
+        MENUITEM "삭제(&D)	Del",                          ID_EDIT_CLEAR
+        MENUITEM SEPARATOR
+        MENUITEM "전체 선택(&A)	Ctrl+A",                  ID_EDIT_SELECT_ALL
     END
     POPUP "이미지(&I)"
     BEGIN
+        MENUITEM "선택 영역으로 자르기(&C)	Ctrl+Shift+X", ID_IMAGE_CROP
         MENUITEM "크기 조정(&S)...	Ctrl+W",               ID_IMAGE_RESIZE
         POPUP "회전(&R)"
         BEGIN
@@ -125,6 +133,12 @@ BEGIN
     "Z",            ID_EDIT_UNDO,           VIRTKEY, CONTROL, NOINVERT
     "Y",            ID_EDIT_REDO,           VIRTKEY, CONTROL, NOINVERT
     "W",            ID_IMAGE_RESIZE,        VIRTKEY, CONTROL, NOINVERT
+    "X",            ID_EDIT_CUT,            VIRTKEY, CONTROL, NOINVERT
+    "C",            ID_EDIT_COPY,           VIRTKEY, CONTROL, NOINVERT
+    "V",            ID_EDIT_PASTE,          VIRTKEY, CONTROL, NOINVERT
+    VK_DELETE,      ID_EDIT_CLEAR,          VIRTKEY, NOINVERT
+    "A",            ID_EDIT_SELECT_ALL,     VIRTKEY, CONTROL, NOINVERT
+    "X",            ID_IMAGE_CROP,          VIRTKEY, SHIFT, CONTROL, NOINVERT
 END
 
 VS_VERSION_INFO VERSIONINFO
