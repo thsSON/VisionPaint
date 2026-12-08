@@ -1,3 +1,6 @@
+// 이 파일은 UTF-8로 저장한다 (한글 메뉴 문자열).
+#pragma code_page(65001)
+
 #include "Resource.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
@@ -47,14 +50,33 @@ END
 #endif
 
 IDD_MYPAINT_DIALOG DIALOGEX 0, 0, 480, 300
-STYLE DS_SETFONT | DS_FIXEDSYS | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "MyPaint"
+MENU IDR_MAINMENU
 FONT 9, "MS Shell Dlg", 0, 0, 0x1
 BEGIN
-    LTEXT           "TODO: Design the paint UI.",IDC_STATIC,12,12,456,8
-    DEFPUSHBUTTON   "OK",IDOK,364,278,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,418,278,50,14
+END
+
+IDR_MAINMENU MENU
+BEGIN
+    POPUP "파일(&F)"
+    BEGIN
+        MENUITEM "새로 만들기(&N)\tCtrl+N",               ID_FILE_NEW
+        MENUITEM "열기(&O)...\tCtrl+O",                    ID_FILE_OPEN
+        MENUITEM "저장(&S)\tCtrl+S",                       ID_FILE_SAVE
+        MENUITEM "다른 이름으로 저장(&A)...\tCtrl+Shift+S", ID_FILE_SAVE_AS
+        MENUITEM SEPARATOR
+        MENUITEM "끝내기(&X)\tAlt+F4",                     ID_APP_EXIT
+    END
+END
+
+IDR_ACCEL ACCELERATORS
+BEGIN
+    "N",            ID_FILE_NEW,            VIRTKEY, CONTROL, NOINVERT
+    "O",            ID_FILE_OPEN,           VIRTKEY, CONTROL, NOINVERT
+    "S",            ID_FILE_SAVE,           VIRTKEY, CONTROL, NOINVERT
+    "S",            ID_FILE_SAVE_AS,        VIRTKEY, SHIFT, CONTROL, NOINVERT
 END
 
 VS_VERSION_INFO VERSIONINFO

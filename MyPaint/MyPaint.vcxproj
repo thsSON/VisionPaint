@@ -66,6 +66,7 @@
       <ConformanceMode>true</ConformanceMode>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -93,6 +94,7 @@
       <ConformanceMode>true</ConformanceMode>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -116,10 +118,21 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="targetver.h" />
+    <ClInclude Include="Core\Dib.h" />
+    <ClInclude Include="Core\PaintDocument.h" />
+    <ClInclude Include="Tools\Tool.h" />
+    <ClInclude Include="Tools\PencilTool.h" />
+    <ClInclude Include="UI\CanvasView.h" />
+    <ClInclude Include="Utils\ImageIO.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="MyPaint.cpp" />
     <ClCompile Include="MyPaintDlg.cpp" />
+    <ClCompile Include="Core\Dib.cpp" />
+    <ClCompile Include="Core\PaintDocument.cpp" />
+    <ClCompile Include="Tools\PencilTool.cpp" />
+    <ClCompile Include="UI\CanvasView.cpp" />
+    <ClCompile Include="Utils\ImageIO.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>

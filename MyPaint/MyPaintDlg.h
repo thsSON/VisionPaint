@@ -1,5 +1,9 @@
 ﻿#pragma once
 
+#include "Core/PaintDocument.h"
+#include "Tools/Tool.h"
+#include "UI/CanvasView.h"
+
 class CMyPaintDlg : public CDialog
 {
 public:
@@ -11,11 +15,47 @@ public:
 
 protected:
     void DoDataExchange(CDataExchange* pDX) override;
-
     BOOL OnInitDialog() override;
+    BOOL PreTranslateMessage(MSG* pMsg) override;
+
+    // Enter/Esc로 창이 닫히지 않게 막는다. 닫기는 OnClose에서 처리한다.
+    void OnOK() override {}
+    void OnCancel() override {}
+
+    afx_msg void OnSize(UINT nType, int cx, int cy);
+    afx_msg void OnGetMinMaxInfo(MINMAXINFO* lpMMI);
+    afx_msg void OnClose();
+
+    afx_msg void OnFileNew();
+    afx_msg void OnFileOpen();
+    afx_msg void OnFileSave();
+    afx_msg void OnFileSaveAs();
+    afx_msg void OnAppExit();
 
     DECLARE_MESSAGE_MAP()
 
 private:
+    void SetInitialWindowPlacement();
+    void RecalcLayout();
+    int Scale(int dip) const;
+
+    void OnDocumentReplaced();
+    void UpdateTitle();
+    void UpdateCursorStatus(bool inside, CPoint canvasPt);
+    void UpdateCanvasSizeStatus();
+
+    // 저장하지 않은 변경이 있으면 저장 여부를 묻는다. 계속 진행해도 되면 true.
+    bool ConfirmDiscardChanges();
+    bool SaveDocument(bool askPath);
+    void ShowError(const CString& message);
+
     HICON m_hIcon = nullptr;
+    HACCEL m_hAccel = nullptr;
+
+    CPaintDocument m_document;
+    ToolSettings m_toolSettings;
+    std::unique_ptr<ITool> m_tool;
+
+    CCanvasView m_canvas;
+    CStatusBarCtrl m_statusBar;
 };

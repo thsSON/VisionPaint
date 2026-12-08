@@ -1,12 +1,38 @@
 ﻿#include "pch.h"
 #include "MyPaint.h"
 #include "MyPaintDlg.h"
+#include "Tools/PencilTool.h"
+#include "Utils/ImageIO.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #endif
 
+namespace
+{
+    constexpr int kDefaultCanvasWidth = 800;
+    constexpr int kDefaultCanvasHeight = 600;
+    constexpr int kMinWindowWidthDip = 480;
+    constexpr int kMinWindowHeightDip = 360;
+
+    enum StatusPart
+    {
+        kStatusCursor,
+        kStatusCanvasSize,
+        kStatusMessage,
+        kStatusPartCount,
+    };
+}
+
 BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
+    ON_WM_SIZE()
+    ON_WM_GETMINMAXINFO()
+    ON_WM_CLOSE()
+    ON_COMMAND(ID_FILE_NEW, &CMyPaintDlg::OnFileNew)
+    ON_COMMAND(ID_FILE_OPEN, &CMyPaintDlg::OnFileOpen)
+    ON_COMMAND(ID_FILE_SAVE, &CMyPaintDlg::OnFileSave)
+    ON_COMMAND(ID_FILE_SAVE_AS, &CMyPaintDlg::OnFileSaveAs)
+    ON_COMMAND(ID_APP_EXIT, &CMyPaintDlg::OnAppExit)
 END_MESSAGE_MAP()
 
 CMyPaintDlg::CMyPaintDlg(CWnd* pParent) : CDialog(IDD_MYPAINT_DIALOG, pParent)
@@ -26,5 +52,227 @@ BOOL CMyPaintDlg::OnInitDialog()
     SetIcon(m_hIcon, TRUE);
     SetIcon(m_hIcon, FALSE);
 
+    m_hAccel = ::LoadAccelerators(AfxGetResourceHandle(), MAKEINTRESOURCE(IDR_ACCEL));
+
+    if (!m_document.New(kDefaultCanvasWidth, kDefaultCanvasHeight))
+        ShowError(L"캔버스를 만들지 못했습니다.");
+    m_tool = std::make_unique<CPencilTool>();
+
+    m_statusBar.Create(WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, CRect(0, 0, 0, 0), this, IDC_STATUSBAR);
+
+    m_canvas.Create(this, IDC_CANVAS);
+    m_canvas.SetDocument(&m_document);
+    m_canvas.SetToolSettings(&m_toolSettings);
+    m_canvas.SetTool(m_tool.get());
+    m_canvas.onCursorMoved = [this](bool inside, CPoint pt) { UpdateCursorStatus(inside, pt); };
+    m_canvas.onCanvasChanged = [this]() { UpdateTitle(); };
+
+    SetInitialWindowPlacement();
+    RecalcLayout();
+    UpdateTitle();
+    UpdateCanvasSizeStatus();
+
     return TRUE;
+}
+
+BOOL CMyPaintDlg::PreTranslateMessage(MSG* pMsg)
+{
+    // 대화 상자는 단축키 테이블을 자동으로 처리하지 않으므로 직접 변환한다.
+    if (m_hAccel != nullptr && pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST
+        && ::TranslateAccelerator(m_hWnd, m_hAccel, pMsg))
+    {
+        return TRUE;
+    }
+    return CDialog::PreTranslateMessage(pMsg);
+}
+
+int CMyPaintDlg::Scale(int dip) const
+{
+    const UINT dpi = GetSafeHwnd() != nullptr ? ::GetDpiForWindow(m_hWnd) : 96;
+    return ::MulDiv(dip, static_cast<int>(dpi), 96);
+}
+
+void CMyPaintDlg::SetInitialWindowPlacement()
+{
+    MONITORINFO mi{ sizeof(mi) };
+    ::GetMonitorInfo(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &mi);
+    const CRect work(mi.rcWork);
+
+    const int width = work.Width() * 3 / 4;
+    const int height = work.Height() * 3 / 4;
+    SetWindowPos(nullptr, work.left + (work.Width() - width) / 2, work.top + (work.Height() - height) / 2,
+                 width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void CMyPaintDlg::RecalcLayout()
+{
+    if (m_canvas.GetSafeHwnd() == nullptr || m_statusBar.GetSafeHwnd() == nullptr)
+        return;
+
+    // 상태 표시줄은 WM_SIZE를 받으면 스스로 부모 창 아래쪽에 붙는다.
+    m_statusBar.SendMessage(WM_SIZE);
+
+    int parts[kStatusPartCount] = { Scale(160), Scale(160 + 140), -1 };
+    m_statusBar.SetParts(kStatusPartCount, parts);
+
+    CRect client;
+    GetClientRect(&client);
+    CRect statusRect;
+    m_statusBar.GetWindowRect(&statusRect);
+
+    CRect canvasRect = client;
+    canvasRect.bottom = (std::max)(client.top, client.bottom - statusRect.Height());
+    m_canvas.MoveWindow(canvasRect);
+}
+
+void CMyPaintDlg::OnSize(UINT nType, int cx, int cy)
+{
+    CDialog::OnSize(nType, cx, cy);
+    if (nType != SIZE_MINIMIZED)
+        RecalcLayout();
+}
+
+void CMyPaintDlg::OnGetMinMaxInfo(MINMAXINFO* lpMMI)
+{
+    lpMMI->ptMinTrackSize.x = Scale(kMinWindowWidthDip);
+    lpMMI->ptMinTrackSize.y = Scale(kMinWindowHeightDip);
+    CDialog::OnGetMinMaxInfo(lpMMI);
+}
+
+void CMyPaintDlg::OnClose()
+{
+    if (ConfirmDiscardChanges())
+        EndDialog(IDCANCEL);
+}
+
+void CMyPaintDlg::OnAppExit()
+{
+    SendMessage(WM_CLOSE);
+}
+
+void CMyPaintDlg::OnFileNew()
+{
+    if (!ConfirmDiscardChanges())
+        return;
+
+    if (!m_document.New(kDefaultCanvasWidth, kDefaultCanvasHeight))
+    {
+        ShowError(L"캔버스를 만들지 못했습니다.");
+        return;
+    }
+    OnDocumentReplaced();
+}
+
+void CMyPaintDlg::OnFileOpen()
+{
+    if (!ConfirmDiscardChanges())
+        return;
+
+    CFileDialog dialog(TRUE, nullptr, nullptr, OFN_FILEMUSTEXIST | OFN_HIDEREADONLY, ImageIO::OpenFilter(), this);
+    if (dialog.DoModal() != IDOK)
+        return;
+
+    CString error;
+    if (!m_document.Open(dialog.GetPathName(), error))
+    {
+        ShowError(error);
+        return;
+    }
+    OnDocumentReplaced();
+}
+
+void CMyPaintDlg::OnFileSave()
+{
+    SaveDocument(false);
+}
+
+void CMyPaintDlg::OnFileSaveAs()
+{
+    SaveDocument(true);
+}
+
+bool CMyPaintDlg::SaveDocument(bool askPath)
+{
+    CString path = m_document.Path();
+
+    if (askPath || path.IsEmpty() || !ImageIO::IsSupportedExtension(path))
+    {
+        CString fileName = m_document.HasPath() ? m_document.DisplayName() : CString(L"제목 없음.png");
+        CFileDialog dialog(FALSE, L"png", fileName, OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST,
+                           ImageIO::SaveFilter(), this);
+        if (dialog.DoModal() != IDOK)
+            return false;
+
+        path = dialog.GetPathName();
+        if (!ImageIO::IsSupportedExtension(path))
+            path += ImageIO::SaveFilterExtension(static_cast<int>(dialog.GetOFN().nFilterIndex));
+    }
+
+    CWaitCursor wait;
+    CString error;
+    if (!m_document.SaveAs(path, error))
+    {
+        ShowError(error);
+        return false;
+    }
+    UpdateTitle();
+    return true;
+}
+
+bool CMyPaintDlg::ConfirmDiscardChanges()
+{
+    if (!m_document.IsModified())
+        return true;
+
+    CString message;
+    message.Format(L"변경 내용을 '%s'에 저장하시겠습니까?", m_document.DisplayName().GetString());
+    switch (MessageBox(message, L"MyPaint", MB_YESNOCANCEL | MB_ICONQUESTION))
+    {
+    case IDYES:
+        return SaveDocument(false);
+    case IDNO:
+        return true;
+    default:
+        return false;
+    }
+}
+
+void CMyPaintDlg::OnDocumentReplaced()
+{
+    m_canvas.OnDocumentReset();
+    UpdateTitle();
+    UpdateCanvasSizeStatus();
+}
+
+void CMyPaintDlg::UpdateTitle()
+{
+    CString title;
+    title.Format(L"%s%s - MyPaint", m_document.IsModified() ? L"*" : L"", m_document.DisplayName().GetString());
+
+    CString current;
+    GetWindowText(current);
+    if (current != title)
+        SetWindowText(title);
+}
+
+void CMyPaintDlg::UpdateCursorStatus(bool inside, CPoint canvasPt)
+{
+    CString text;
+    if (inside)
+        text.Format(L"%d, %dpx", canvasPt.x, canvasPt.y);
+    m_statusBar.SetText(text, kStatusCursor, 0);
+}
+
+void CMyPaintDlg::UpdateCanvasSizeStatus()
+{
+    const CDib& canvas = m_document.Canvas();
+    CString text;
+    if (canvas.IsValid())
+        text.Format(L"%d × %dpx", canvas.Width(), canvas.Height());
+    m_statusBar.SetText(text, kStatusCanvasSize, 0);
+}
+
+void CMyPaintDlg::ShowError(const CString& message)
+{
+    MessageBox(message, L"MyPaint", MB_OK | MB_ICONERROR);
 }

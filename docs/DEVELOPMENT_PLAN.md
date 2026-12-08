@@ -328,7 +328,7 @@ Utils
 ### 4.3 소스 폴더 구성 (예정)
 ```
 MyPaint/
- ├─ App/        MyPaint.*, MyPaintDlg.*
+ ├─ (루트)      MyPaint.*, MyPaintDlg.*, pch.*, Resource.h  ← 제공 파일 위치 유지 (VS 필터에서 App으로 묶음)
  ├─ Core/       CDib, CPaintDocument, CommandHistory
  ├─ Tools/      ITool 및 각 도구
  ├─ UI/         CCanvasView, CToolPanel, 기타 대화 상자(크기 조정, 캔버스 속성)
