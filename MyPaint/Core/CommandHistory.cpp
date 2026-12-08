@@ -36,6 +36,28 @@ CRect CBackgroundCommand::Redo(EditTarget& target)
     return target.canvas.Bounds();
 }
 
+CRect CCanvasReplaceCommand::Apply(EditTarget& target, const Snapshot& snapshot)
+{
+    // 다시 할당하지 못하면 캔버스를 그대로 둔다. (기록과 캔버스가 어긋나지만 프로그램은 계속 동작)
+    VERIFY(target.canvas.Assign(snapshot.width, snapshot.height, snapshot.pixels.data()));
+    return target.canvas.Bounds();
+}
+
+CRect CCanvasReplaceCommand::Undo(EditTarget& target)
+{
+    return Apply(target, m_before);
+}
+
+CRect CCanvasReplaceCommand::Redo(EditTarget& target)
+{
+    return Apply(target, m_after);
+}
+
+size_t CCanvasReplaceCommand::Bytes() const
+{
+    return (m_before.pixels.size() + m_after.pixels.size()) * sizeof(uint32_t);
+}
+
 void CCommandHistory::Push(std::unique_ptr<IEditCommand> command)
 {
     for (const Entry& e : m_redo)

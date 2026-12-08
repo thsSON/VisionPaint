@@ -39,6 +39,12 @@ protected:
     afx_msg void OnEditRedo();
     afx_msg void OnImageBackgroundColor();
     afx_msg void OnImageTransparentBackground();
+    afx_msg void OnImageResize();
+    afx_msg void OnImageRotateRight();
+    afx_msg void OnImageRotateLeft();
+    afx_msg void OnImageRotate180();
+    afx_msg void OnImageFlipHorizontal();
+    afx_msg void OnImageFlipVertical();
 
     DECLARE_MESSAGE_MAP()
 
@@ -53,6 +59,10 @@ private:
     void OnDocumentReplaced();
     void OnCanvasEdited();
     void ApplyBackground(const CanvasBackground& background);
+    // 캔버스 전체에 이미지 처리 엔진 연산을 적용한다. 실행 취소 기록, 처리 시간 표시까지 맡는다.
+    void RunCanvasOperation(const wchar_t* name,
+                            const std::function<ImageProc::Image(const ImageProc::ImageView&)>& operation);
+    void ShowStatusMessage(const CString& text);
     // 문서 내용이 바뀐 뒤(실행 취소, 열기 등) 화면 전체를 맞춘다.
     void RefreshDocumentView();
     void UpdateTitle();

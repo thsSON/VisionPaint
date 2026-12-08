@@ -120,6 +120,19 @@ bool CDib::CopyFrom(const CDib& source)
     return true;
 }
 
+bool CDib::Assign(int width, int height, const uint32_t* pixels)
+{
+    if (width != m_width || height != m_height || !IsValid())
+    {
+        CDib resized;
+        if (!resized.Create(width, height, 0))
+            return false;
+        Swap(resized);
+    }
+    memcpy(Bits(), pixels, static_cast<size_t>(Stride()) * m_height);
+    return true;
+}
+
 std::vector<uint32_t> CDib::ReadRegion(const CRect& rect) const
 {
     ASSERT(Bounds() == (Bounds() | rect));

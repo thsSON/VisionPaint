@@ -58,6 +58,28 @@ FONT 9, "MS Shell Dlg", 0, 0, 0x1
 BEGIN
 END
 
+IDD_RESIZE DIALOGEX 0, 0, 214, 152
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "크기 조정"
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    GROUPBOX        "기준",IDC_STATIC,7,7,200,28
+    CONTROL         "백분율(&P)",IDC_RESIZE_PERCENT,"Button",BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,16,19,70,10
+    CONTROL         "픽셀(&X)",IDC_RESIZE_PIXELS,"Button",BS_AUTORADIOBUTTON,100,19,70,10
+    LTEXT           "가로(&H):",IDC_STATIC,16,46,40,8
+    EDITTEXT        IDC_RESIZE_WIDTH,58,44,50,14,ES_AUTOHSCROLL | ES_NUMBER | WS_GROUP
+    LTEXT           "",IDC_RESIZE_WIDTH_UNIT,114,46,90,8
+    LTEXT           "세로(&V):",IDC_STATIC,16,64,40,8
+    EDITTEXT        IDC_RESIZE_HEIGHT,58,62,50,14,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "",IDC_RESIZE_HEIGHT_UNIT,114,64,90,8
+    CONTROL         "가로 세로 비율 유지(&M)",IDC_RESIZE_KEEP_RATIO,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,16,82,150,10
+    LTEXT           "보간(&I):",IDC_STATIC,16,100,40,8
+    COMBOBOX        IDC_RESIZE_INTERPOLATION,58,98,149,60,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "",IDC_RESIZE_INFO,16,117,191,8
+    DEFPUSHBUTTON   "확인",IDOK,103,131,50,14
+    PUSHBUTTON      "취소",IDCANCEL,157,131,50,14
+END
+
 IDR_MAINMENU MENU
 BEGIN
     POPUP "파일(&F)"
@@ -76,6 +98,19 @@ BEGIN
     END
     POPUP "이미지(&I)"
     BEGIN
+        MENUITEM "크기 조정(&S)...	Ctrl+W",               ID_IMAGE_RESIZE
+        POPUP "회전(&R)"
+        BEGIN
+            MENUITEM "오른쪽으로 90° 회전(&R)",            ID_IMAGE_ROTATE_RIGHT
+            MENUITEM "왼쪽으로 90° 회전(&L)",              ID_IMAGE_ROTATE_LEFT
+            MENUITEM "180° 회전(&1)",                      ID_IMAGE_ROTATE_180
+        END
+        POPUP "대칭(&F)"
+        BEGIN
+            MENUITEM "좌우 대칭(&H)",                      ID_IMAGE_FLIP_HORIZONTAL
+            MENUITEM "상하 대칭(&V)",                      ID_IMAGE_FLIP_VERTICAL
+        END
+        MENUITEM SEPARATOR
         MENUITEM "배경색 변경(&B)...",                      ID_IMAGE_BACKGROUND_COLOR
         MENUITEM "투명 배경(&T)",                           ID_IMAGE_TRANSPARENT_BACKGROUND
     END
@@ -89,6 +124,7 @@ BEGIN
     "S",            ID_FILE_SAVE_AS,        VIRTKEY, SHIFT, CONTROL, NOINVERT
     "Z",            ID_EDIT_UNDO,           VIRTKEY, CONTROL, NOINVERT
     "Y",            ID_EDIT_REDO,           VIRTKEY, CONTROL, NOINVERT
+    "W",            ID_IMAGE_RESIZE,        VIRTKEY, CONTROL, NOINVERT
 END
 
 VS_VERSION_INFO VERSIONINFO

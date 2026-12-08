@@ -75,6 +75,42 @@ bool CPaintDocument::CommitEdit(const CRect& dirty)
     return true;
 }
 
+bool CPaintDocument::ReplaceCanvas(ImageProc::Image&& image)
+{
+    if (!image.IsValid() || static_cast<long long>(image.Width()) * image.Height() > CDib::kMaxPixels)
+        return false;
+
+    try
+    {
+        CCanvasReplaceCommand::Snapshot before{ m_canvas.Width(), m_canvas.Height(), m_canvas.ReadRegion(m_canvas.Bounds()) };
+        CCanvasReplaceCommand::Snapshot after{ image.Width(), image.Height(), image.ReleasePixels() };
+
+        CDib canvas;
+        if (!canvas.Assign(after.width, after.height, after.pixels.data()))
+            return false;
+        CDib shadow;
+        if (!shadow.CopyFrom(canvas))
+            return false;
+
+        m_history.Push(std::make_unique<CCanvasReplaceCommand>(std::move(before), std::move(after)));
+        m_canvas.Swap(canvas);
+        m_shadow.Swap(shadow);
+        return true;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return false;
+    }
+}
+
+void CPaintDocument::SyncShadow(const CRect& changed)
+{
+    if (m_shadow.Size() != m_canvas.Size())
+        m_shadow.CopyFrom(m_canvas);
+    else
+        m_shadow.CopyRegionFrom(m_canvas, changed);
+}
+
 bool CPaintDocument::SetBackground(const CanvasBackground& background)
 {
     if (background == m_background)
@@ -98,7 +134,7 @@ bool CPaintDocument::Undo()
     CRect changed;
     if (!m_history.Undo(target, changed))
         return false;
-    m_shadow.CopyRegionFrom(m_canvas, changed);
+    SyncShadow(changed);
     return true;
 }
 
@@ -108,7 +144,7 @@ bool CPaintDocument::Redo()
     CRect changed;
     if (!m_history.Redo(target, changed))
         return false;
-    m_shadow.CopyRegionFrom(m_canvas, changed);
+    SyncShadow(changed);
     return true;
 }
 

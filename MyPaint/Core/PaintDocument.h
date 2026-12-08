@@ -34,6 +34,10 @@ public:
     // 실제로 바뀐 픽셀이 있어서 기록했으면 true.
     bool CommitEdit(const CRect& dirty);
 
+    // 캔버스 전체를 image로 바꾸고(크기가 달라도 됨) 실행 취소 기록을 남긴다.
+    // 메모리가 부족하면 false이고 캔버스는 그대로다.
+    bool ReplaceCanvas(ImageProc::Image&& image);
+
     bool CanUndo() const { return m_history.CanUndo(); }
     bool CanRedo() const { return m_history.CanRedo(); }
     bool Undo();
@@ -47,6 +51,8 @@ public:
 
 private:
     void ResetHistory();
+    // 실행 취소/다시 실행 뒤 shadow를 캔버스와 맞춘다.
+    void SyncShadow(const CRect& changed);
     EditTarget Target() { return EditTarget{ m_canvas, m_background }; }
 
     CDib m_canvas;

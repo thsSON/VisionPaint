@@ -16,6 +16,9 @@
     <Filter Include="Utils">
       <UniqueIdentifier>{6f1d2a10-3c4b-4e5f-9a01-1b2c3d4e5f64}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ImageProc">
+      <UniqueIdentifier>{6f1d2a10-3c4b-4e5f-9a01-1b2c3d4e5f66}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Resources">
       <UniqueIdentifier>{6f1d2a10-3c4b-4e5f-9a01-1b2c3d4e5f65}</UniqueIdentifier>
     </Filter>
@@ -40,6 +43,10 @@
     <ClInclude Include="Tools\Tool.h"><Filter>Tools</Filter></ClInclude>
     <ClInclude Include="UI\CanvasView.h"><Filter>UI</Filter></ClInclude>
     <ClInclude Include="UI\ToolPanel.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="UI\ResizeDlg.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="ImageProc\Geometry.h"><Filter>ImageProc</Filter></ClInclude>
+    <ClInclude Include="ImageProc\ImageProcSelfTest.h"><Filter>ImageProc</Filter></ClInclude>
+    <ClInclude Include="ImageProc\ImageView.h"><Filter>ImageProc</Filter></ClInclude>
     <ClInclude Include="Utils\FloodFill.h"><Filter>Utils</Filter></ClInclude>
     <ClInclude Include="Utils\ImageIO.h"><Filter>Utils</Filter></ClInclude>
   </ItemGroup>
@@ -59,6 +66,9 @@
     <ClCompile Include="Tools\Tool.cpp"><Filter>Tools</Filter></ClCompile>
     <ClCompile Include="UI\CanvasView.cpp"><Filter>UI</Filter></ClCompile>
     <ClCompile Include="UI\ToolPanel.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="UI\ResizeDlg.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="ImageProc\Geometry.cpp"><Filter>ImageProc</Filter></ClCompile>
+    <ClCompile Include="ImageProc\ImageProcSelfTest.cpp"><Filter>ImageProc</Filter></ClCompile>
     <ClCompile Include="Utils\FloodFill.cpp"><Filter>Utils</Filter></ClCompile>
     <ClCompile Include="Utils\ImageIO.cpp"><Filter>Utils</Filter></ClCompile>
   </ItemGroup>

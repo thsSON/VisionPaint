@@ -1,7 +1,11 @@
 ﻿#include "pch.h"
 #include "MyPaint.h"
 #include "MyPaintDlg.h"
+#include "ImageProc/Geometry.h"
+#include "UI/ResizeDlg.h"
 #include "Utils/ImageIO.h"
+
+#include <chrono>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -37,6 +41,12 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_COMMAND(ID_EDIT_REDO, &CMyPaintDlg::OnEditRedo)
     ON_COMMAND(ID_IMAGE_BACKGROUND_COLOR, &CMyPaintDlg::OnImageBackgroundColor)
     ON_COMMAND(ID_IMAGE_TRANSPARENT_BACKGROUND, &CMyPaintDlg::OnImageTransparentBackground)
+    ON_COMMAND(ID_IMAGE_RESIZE, &CMyPaintDlg::OnImageResize)
+    ON_COMMAND(ID_IMAGE_ROTATE_RIGHT, &CMyPaintDlg::OnImageRotateRight)
+    ON_COMMAND(ID_IMAGE_ROTATE_LEFT, &CMyPaintDlg::OnImageRotateLeft)
+    ON_COMMAND(ID_IMAGE_ROTATE_180, &CMyPaintDlg::OnImageRotate180)
+    ON_COMMAND(ID_IMAGE_FLIP_HORIZONTAL, &CMyPaintDlg::OnImageFlipHorizontal)
+    ON_COMMAND(ID_IMAGE_FLIP_VERTICAL, &CMyPaintDlg::OnImageFlipVertical)
 END_MESSAGE_MAP()
 
 CMyPaintDlg::CMyPaintDlg(CWnd* pParent) : CDialog(IDD_MYPAINT_DIALOG, pParent)
@@ -214,6 +224,101 @@ void CMyPaintDlg::OnImageTransparentBackground()
     CanvasBackground background = m_document.Background();
     background.transparent = !background.transparent;
     ApplyBackground(background);
+}
+
+void CMyPaintDlg::RunCanvasOperation(const wchar_t* name,
+                                     const std::function<ImageProc::Image(const ImageProc::ImageView&)>& operation)
+{
+    if (m_canvas.IsStroking() || !m_document.Canvas().IsValid())
+        return;
+
+    CWaitCursor wait;
+    const auto start = std::chrono::steady_clock::now();
+    bool ok = false;
+    try
+    {
+        ok = m_document.ReplaceCanvas(operation(m_document.Canvas().View()));
+    }
+    catch (const std::bad_alloc&)
+    {
+        ok = false;
+    }
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+
+    if (!ok)
+    {
+        ShowError(CString(name) + L": 메모리가 부족해 작업하지 못했습니다.");
+        return;
+    }
+
+    m_canvas.OnDocumentReset();
+    RefreshDocumentView();
+    UpdateCanvasSizeStatus();
+
+    CString message;
+    message.Format(L"%s: %.1f ms", name, ms);
+    ShowStatusMessage(message);
+}
+
+void CMyPaintDlg::ShowStatusMessage(const CString& text)
+{
+    m_statusBar.SetText(text, kStatusMessage, 0);
+}
+
+void CMyPaintDlg::OnImageResize()
+{
+    if (m_canvas.IsStroking() || !m_document.Canvas().IsValid())
+        return;
+
+    CResizeDlg dialog(m_document.Canvas().Size(), this);
+    if (dialog.DoModal() != IDOK || dialog.ResultSize() == m_document.Canvas().Size())
+        return;
+
+    const CSize size = dialog.ResultSize();
+    const ImageProc::Interpolation interpolation = dialog.ResultInterpolation();
+    RunCanvasOperation(interpolation == ImageProc::Interpolation::Bilinear ? L"크기 조정 (Bilinear)" : L"크기 조정 (Nearest)",
+                       [&](const ImageProc::ImageView& src) {
+                           return ImageProc::Resize(src, size.cx, size.cy, interpolation);
+                       });
+}
+
+void CMyPaintDlg::OnImageRotateRight()
+{
+    RunCanvasOperation(L"오른쪽으로 90° 회전",
+                       [](const ImageProc::ImageView& src) { return ImageProc::Rotate90(src, true); });
+}
+
+void CMyPaintDlg::OnImageRotateLeft()
+{
+    RunCanvasOperation(L"왼쪽으로 90° 회전",
+                       [](const ImageProc::ImageView& src) { return ImageProc::Rotate90(src, false); });
+}
+
+void CMyPaintDlg::OnImageRotate180()
+{
+    RunCanvasOperation(L"180° 회전", [](const ImageProc::ImageView& src) {
+        ImageProc::Image image = ImageProc::Image::CopyOf(src);
+        ImageProc::Rotate180(image.View());
+        return image;
+    });
+}
+
+void CMyPaintDlg::OnImageFlipHorizontal()
+{
+    RunCanvasOperation(L"좌우 대칭", [](const ImageProc::ImageView& src) {
+        ImageProc::Image image = ImageProc::Image::CopyOf(src);
+        ImageProc::FlipHorizontal(image.View());
+        return image;
+    });
+}
+
+void CMyPaintDlg::OnImageFlipVertical()
+{
+    RunCanvasOperation(L"상하 대칭", [](const ImageProc::ImageView& src) {
+        ImageProc::Image image = ImageProc::Image::CopyOf(src);
+        ImageProc::FlipVertical(image.View());
+        return image;
+    });
 }
 
 void CMyPaintDlg::ApplyBackground(const CanvasBackground& background)

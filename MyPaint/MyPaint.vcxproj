@@ -113,6 +113,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="MyPaint.h" />
+    <ClInclude Include="ImageProc\Geometry.h" />
+    <ClInclude Include="ImageProc\ImageProcSelfTest.h" />
+    <ClInclude Include="ImageProc\ImageView.h" />
+    <ClInclude Include="UI\ResizeDlg.h" />
     <ClInclude Include="MyPaintDlg.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="pch.h" />
@@ -136,6 +140,14 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="MyPaint.cpp" />
+    <ClCompile Include="ImageProc\Geometry.cpp">
+      <!-- 이미지 처리 엔진은 MFC에 의존하지 않도록 미리 컴파일된 헤더(MFC 포함)를 쓰지 않는다 -->
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="ImageProc\ImageProcSelfTest.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="UI\ResizeDlg.cpp" />
     <ClCompile Include="MyPaintDlg.cpp" />
     <ClCompile Include="Core\CommandHistory.cpp" />
     <ClCompile Include="Core\Dib.cpp" />

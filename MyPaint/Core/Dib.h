@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ImageProc/ImageView.h"
+
 // 픽셀 값(uint32_t, 메모리 순서 B, G, R, T).
 // 맨 위 바이트 T는 알파가 아니라 "투명도"다: 0 = 불투명, 255 = 완전 투명.
 // GDI는 32bpp DIB에 그릴 때 맨 위 바이트를 0으로 쓰므로, 연필·도형·글자처럼 GDI로 그린 픽셀은
@@ -80,6 +82,11 @@ public:
 
     // 같은 크기의 사본을 만든다.
     bool CopyFrom(const CDib& source);
+    // 크기를 바꾸고 pixels(width * height개, 행 사이 빈 공간 없음)로 채운다.
+    bool Assign(int width, int height, const uint32_t* pixels);
+
+    // 이미지 처리 엔진에 넘길 뷰. 같은 메모리를 가리키므로 복사가 없다.
+    ImageProc::ImageView View() { return ImageProc::ImageView{ Bits(), m_width, m_height, Stride() }; }
 
     // 영역 픽셀 읽기/쓰기. rect는 이미지 안에 있어야 한다.
     std::vector<uint32_t> ReadRegion(const CRect& rect) const;

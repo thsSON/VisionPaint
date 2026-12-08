@@ -57,6 +57,31 @@ private:
     CanvasBackground m_after;
 };
 
+// 캔버스 전체 교체 (회전, 크기 조정처럼 크기가 바뀔 수 있는 작업)
+class CCanvasReplaceCommand : public IEditCommand
+{
+public:
+    struct Snapshot
+    {
+        int width = 0;
+        int height = 0;
+        std::vector<uint32_t> pixels;
+    };
+
+    CCanvasReplaceCommand(Snapshot before, Snapshot after)
+        : m_before(std::move(before)), m_after(std::move(after)) {}
+
+    CRect Undo(EditTarget& target) override;
+    CRect Redo(EditTarget& target) override;
+    size_t Bytes() const override;
+
+private:
+    static CRect Apply(EditTarget& target, const Snapshot& snapshot);
+
+    Snapshot m_before;
+    Snapshot m_after;
+};
+
 // 실행 취소/다시 실행 스택. 단계 수와 메모리 총량이 상한을 넘으면 오래된 것부터 버린다.
 class CCommandHistory
 {

@@ -3,6 +3,10 @@
 #include "MyPaintDlg.h"
 
 #include <gdiplus.h>
+
+#ifdef _DEBUG
+#include "ImageProc/ImageProcSelfTest.h"
+#endif
 #pragma comment(lib, "gdiplus.lib")
 
 #ifdef _DEBUG
@@ -34,6 +38,24 @@ BOOL CMyPaintApp::InitInstance()
         AfxMessageBox(L"GDI+를 초기화하지 못했습니다.", MB_ICONERROR);
         return FALSE;
     }
+
+#ifdef _DEBUG
+    // Debug 빌드: 이미지 처리 엔진 자체 검증. 실패하면 항목을 보여 준다.
+    {
+        const std::vector<std::string> failures = ImageProc::RunSelfTest();
+        if (failures.empty())
+        {
+            TRACE(L"ImageProc self-test: all passed\n");
+        }
+        else
+        {
+            CString message = L"ImageProc 자체 검증 실패:\n";
+            for (const std::string& f : failures)
+                message += L"\n- " + CString(f.c_str());
+            AfxMessageBox(message, MB_ICONWARNING);
+        }
+    }
+#endif
 
     {
         CMyPaintDlg dlg;
