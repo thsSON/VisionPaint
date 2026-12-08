@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Utils/ImageIO.h"
+#include "Core/CanvasBackground.h"
 #include "Core/Dib.h"
 
 #include <gdiplus.h>
@@ -54,16 +55,16 @@ namespace
         return false;
     }
 
-    // 직선 알파(straight alpha) 픽셀을 흰 배경 위에 합성한다.
-    inline uint8_t CompositeOverWhite(uint8_t c, uint8_t a)
+    // 투명도를 파일에 담을 수 있는 형식
+    bool SupportsAlpha(const wchar_t* mimeType)
     {
-        return static_cast<uint8_t>((c * a + 255 * (255 - a) + 127) / 255);
+        return wcscmp(mimeType, L"image/png") == 0 || wcscmp(mimeType, L"image/tiff") == 0;
     }
 }
 
 namespace ImageIO
 {
-    bool Load(const CString& path, CDib& out, CString& error)
+    bool Load(const CString& path, CDib& out, bool& hasTransparency, CString& error)
     {
         Gdiplus::Bitmap bitmap(path.GetString(), FALSE);
         if (bitmap.GetLastStatus() != Gdiplus::Ok)
@@ -81,7 +82,7 @@ namespace ImageIO
         }
 
         CDib image;
-        if (!image.Create(static_cast<int>(width), static_cast<int>(height), RGB(255, 255, 255)))
+        if (!image.Create(static_cast<int>(width), static_cast<int>(height), 0))
         {
             error = L"이미지를 담을 메모리를 확보하지 못했습니다.";
             return false;
@@ -95,28 +96,24 @@ namespace ImageIO
             return false;
         }
 
-        uint8_t* dstBase = image.Bits();
+        // GDI+의 ARGB(직선 알파)를 캔버스 형식(투명도 = 255 - 알파)으로 바꾼다.
+        hasTransparency = false;
+        auto* dstBase = reinterpret_cast<uint32_t*>(image.Bits());
         const auto* srcBase = static_cast<const uint8_t*>(data.Scan0);
         for (UINT y = 0; y < height; ++y)
         {
-            const uint8_t* src = srcBase + static_cast<ptrdiff_t>(y) * data.Stride;
-            uint8_t* dst = dstBase + static_cast<size_t>(y) * image.Stride();
-            for (UINT x = 0; x < width; ++x, src += 4, dst += 4)
+            const auto* src = reinterpret_cast<const uint32_t*>(srcBase + static_cast<ptrdiff_t>(y) * data.Stride);
+            uint32_t* dst = dstBase + static_cast<size_t>(y) * width;
+            for (UINT x = 0; x < width; ++x)
             {
-                const uint8_t a = src[3];
-                if (a == 255)
-                {
-                    dst[0] = src[0];
-                    dst[1] = src[1];
-                    dst[2] = src[2];
-                }
+                const uint32_t argb = src[x];
+                const uint32_t alpha = argb >> 24;
+                if (alpha == 0)
+                    dst[x] = Pixel::kTransparent;
                 else
-                {
-                    dst[0] = CompositeOverWhite(src[0], a);
-                    dst[1] = CompositeOverWhite(src[1], a);
-                    dst[2] = CompositeOverWhite(src[2], a);
-                }
-                dst[3] = 255;
+                    dst[x] = ((255 - alpha) << 24) | (argb & 0x00FFFFFFu);
+                if (alpha != 255)
+                    hasTransparency = true;
             }
         }
         bitmap.UnlockBits(&data);
@@ -125,7 +122,7 @@ namespace ImageIO
         return true;
     }
 
-    bool Save(const CString& path, const CDib& image, CString& error)
+    bool Save(const CString& path, const CDib& image, const CanvasBackground& background, CString& error)
     {
         if (!image.IsValid())
         {
@@ -149,16 +146,42 @@ namespace ImageIO
             return false;
         }
 
-        // 캔버스 메모리를 그대로 감싼 뒤(알파 무시), 24bpp로 복제해서 저장한다.
-        Gdiplus::Bitmap source(image.Width(), image.Height(), image.Stride(), PixelFormat32bppRGB,
-                               const_cast<BYTE*>(image.Bits()));
-        std::unique_ptr<Gdiplus::Bitmap> rgb24(
-            source.Clone(0, 0, image.Width(), image.Height(), PixelFormat24bppRGB));
-        if (!rgb24 || rgb24->GetLastStatus() != Gdiplus::Ok)
+        // 투명 배경 + 투명도를 담을 수 있는 형식이면 32bpp ARGB로, 아니면 배경과 합성해 24bpp로 저장한다.
+        const bool keepAlpha = background.transparent && SupportsAlpha(mimeType);
+        const uint32_t flatten = background.FlattenColor();
+        const size_t count = static_cast<size_t>(image.Width()) * image.Height();
+        std::vector<uint32_t> pixels;
+        try
         {
-            error = L"저장용 이미지를 만들지 못했습니다.";
+            pixels.resize(count);
+        }
+        catch (const std::bad_alloc&)
+        {
+            error = L"저장용 이미지를 담을 메모리를 확보하지 못했습니다.";
             return false;
         }
+
+        const auto* src = reinterpret_cast<const uint32_t*>(image.Bits());
+        for (size_t i = 0; i < count; ++i)
+        {
+            const uint32_t p = src[i];
+            pixels[i] = keepAlpha ? (((255 - (p >> 24)) << 24) | (p & 0x00FFFFFFu)) : Pixel::Over(p, flatten);
+        }
+
+        Gdiplus::Bitmap source(image.Width(), image.Height(), image.Stride(),
+                               keepAlpha ? PixelFormat32bppARGB : PixelFormat32bppRGB,
+                               reinterpret_cast<BYTE*>(pixels.data()));
+        std::unique_ptr<Gdiplus::Bitmap> converted;
+        if (!keepAlpha)
+        {
+            converted.reset(source.Clone(0, 0, image.Width(), image.Height(), PixelFormat24bppRGB));
+            if (!converted || converted->GetLastStatus() != Gdiplus::Ok)
+            {
+                error = L"저장용 이미지를 만들지 못했습니다.";
+                return false;
+            }
+        }
+        Gdiplus::Bitmap& output = keepAlpha ? source : *converted;
 
         Gdiplus::EncoderParameters params{};
         ULONG quality = kJpegQuality;
@@ -172,7 +195,7 @@ namespace ImageIO
             params.Parameter[0].Value = &quality;
         }
 
-        const Gdiplus::Status status = rgb24->Save(path.GetString(), &encoder, isJpeg ? &params : nullptr);
+        const Gdiplus::Status status = output.Save(path.GetString(), &encoder, isJpeg ? &params : nullptr);
         if (status != Gdiplus::Ok)
         {
             error.Format(L"파일을 저장하지 못했습니다. (GDI+ 오류 %d)\n경로와 쓰기 권한을 확인해 주세요.\n\n%s",

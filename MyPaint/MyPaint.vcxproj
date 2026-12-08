@@ -118,6 +118,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="targetver.h" />
+    <ClInclude Include="Core\CanvasBackground.h" />
     <ClInclude Include="Core\CommandHistory.h" />
     <ClInclude Include="Core\Dib.h" />
     <ClInclude Include="Core\PaintDocument.h" />

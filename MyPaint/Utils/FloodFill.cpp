@@ -2,11 +2,6 @@
 #include "Utils/FloodFill.h"
 #include "Core/Dib.h"
 
-namespace
-{
-    constexpr uint32_t kRgbMask = 0x00FFFFFFu; // 알파 바이트는 비교하지 않는다
-}
-
 CRect FloodFill(CDib& image, CPoint seed, COLORREF color)
 {
     if (!image.IsValid() || !image.Bounds().PtInRect(seed))
@@ -17,15 +12,13 @@ CRect FloodFill(CDib& image, CPoint seed, COLORREF color)
     auto* pixels = reinterpret_cast<uint32_t*>(image.Bits());
     auto at = [&](int x, int y) -> uint32_t& { return pixels[static_cast<size_t>(y) * width + x]; };
 
-    const uint32_t fill = 0xFF000000u
-        | (static_cast<uint32_t>(GetRValue(color)) << 16)
-        | (static_cast<uint32_t>(GetGValue(color)) << 8)
-        | static_cast<uint32_t>(GetBValue(color));
-    const uint32_t target = at(seed.x, seed.y) & kRgbMask;
-    if (target == (fill & kRgbMask))
+    // 투명도까지 같은 픽셀만 이어진 영역으로 본다. (투명한 빈 곳은 모두 Pixel::kTransparent)
+    const uint32_t fill = Pixel::FromColor(color);
+    const uint32_t target = at(seed.x, seed.y);
+    if (target == fill)
         return CRect();
 
-    auto isTarget = [&](int x, int y) { return (at(x, y) & kRgbMask) == target; };
+    auto isTarget = [&](int x, int y) { return at(x, y) == target; };
 
     CRect bounds(seed.x, seed.y, seed.x + 1, seed.y + 1);
     std::vector<CPoint> stack;

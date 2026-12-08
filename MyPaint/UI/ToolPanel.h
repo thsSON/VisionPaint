@@ -1,9 +1,10 @@
 #pragma once
 
+#include "Core/CanvasBackground.h"
 #include "Tools/Tool.h"
 
 // 창 위쪽의 도구 패널 (그림판 리본을 단순화). 버튼을 컨트롤로 만들지 않고 직접 그린다.
-//  [도구] [도형] [두께] [색 1/색 2 | 팔레트 28색 | 색 편집]
+//  [도구] [도형] [두께] [색 1/색 2/배경 | 팔레트 28색 | 색 편집]
 class CToolPanel : public CWnd
 {
 public:
@@ -12,9 +13,15 @@ public:
     void SetSettings(ToolSettings* settings) { m_settings = settings; }
     void SetCurrentTool(ToolId tool);
     int PreferredHeight() const;
+    // "배경" 칸에 보여 줄 문서 배경
+    void SetBackgroundPreview(const CanvasBackground& background);
+
+    // 색 편집 대화 상자의 "사용자 지정 색" 16개 (프로그램이 켜져 있는 동안 유지)
+    static COLORREF* CustomColors();
 
     std::function<void(ToolId)> onToolSelected;
     std::function<void()> onSettingsChanged;
+    std::function<void()> onEditBackground; // "배경" 칸을 눌렀을 때
 
 protected:
     afx_msg void OnPaint();
@@ -40,7 +47,7 @@ private:
     struct Item
     {
         ItemKind kind;
-        int value; // Tool: ToolId, Width: px, ColorSlot: 0/1, Palette: 색 번호
+        int value; // Tool: ToolId, Width: px, ColorSlot: 0 색 1 / 1 색 2 / 2 배경, Palette: 색 번호
         CRect rect;
     };
 
@@ -63,6 +70,7 @@ private:
 
     ToolSettings* m_settings = nullptr;
     ToolId m_currentTool = ToolId::Pencil;
+    CanvasBackground m_background;
 
     std::vector<Item> m_items;
     std::vector<Group> m_groups;

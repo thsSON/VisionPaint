@@ -6,7 +6,7 @@ CDib::~CDib()
     Destroy();
 }
 
-bool CDib::Create(int width, int height, COLORREF fill)
+bool CDib::Create(int width, int height, uint32_t fill)
 {
     if (width <= 0 || height <= 0 || static_cast<long long>(width) * height > kMaxPixels)
         return false;
@@ -39,7 +39,8 @@ bool CDib::Create(int width, int height, COLORREF fill)
     m_width = width;
     m_height = height;
 
-    Fill(fill);
+    if (fill != 0)
+        Fill(fill);
     return true;
 }
 
@@ -83,18 +84,24 @@ const uint8_t* CDib::Bits() const
     return m_bits;
 }
 
-void CDib::Fill(COLORREF color)
+void CDib::Fill(uint32_t pixel)
 {
     if (!IsValid())
         return;
 
-    const uint32_t pixel = 0xFF000000u
-        | (static_cast<uint32_t>(GetRValue(color)) << 16)
-        | (static_cast<uint32_t>(GetGValue(color)) << 8)
-        | static_cast<uint32_t>(GetBValue(color));
-
     auto* p = reinterpret_cast<uint32_t*>(Bits());
     std::fill_n(p, static_cast<size_t>(m_width) * m_height, pixel);
+}
+
+void CDib::FillRect(const CRect& rect, uint32_t pixel)
+{
+    CRect r;
+    if (!IsValid() || !r.IntersectRect(&rect, Bounds()))
+        return;
+
+    auto* base = reinterpret_cast<uint32_t*>(Bits());
+    for (int y = r.top; y < r.bottom; ++y)
+        std::fill_n(base + static_cast<size_t>(y) * m_width + r.left, r.Width(), pixel);
 }
 
 bool CDib::CopyFrom(const CDib& source)
@@ -106,7 +113,7 @@ bool CDib::CopyFrom(const CDib& source)
     }
 
     CDib copy;
-    if (!copy.Create(source.Width(), source.Height(), RGB(0, 0, 0)))
+    if (!copy.Create(source.Width(), source.Height(), 0))
         return false;
     memcpy(copy.Bits(), source.Bits(), static_cast<size_t>(source.Stride()) * source.Height());
     Swap(copy);
@@ -156,11 +163,10 @@ void CDib::CopyRegionFrom(const CDib& source, const CRect& rect)
     }
 }
 
-COLORREF CDib::GetPixel(int x, int y) const
+uint32_t CDib::PixelAt(int x, int y) const
 {
     if (!IsValid() || x < 0 || y < 0 || x >= m_width || y >= m_height)
-        return CLR_INVALID;
+        return Pixel::kTransparent;
 
-    const uint8_t* p = Bits() + static_cast<size_t>(y) * Stride() + static_cast<size_t>(x) * 4;
-    return RGB(p[2], p[1], p[0]);
+    return reinterpret_cast<const uint32_t*>(Bits())[static_cast<size_t>(y) * m_width + x];
 }

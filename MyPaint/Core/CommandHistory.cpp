@@ -7,21 +7,33 @@ CRegionCommand::CRegionCommand(const CRect& rect, std::vector<uint32_t> before, 
 {
 }
 
-CRect CRegionCommand::Undo(CDib& canvas)
+CRect CRegionCommand::Undo(EditTarget& target)
 {
-    canvas.WriteRegion(m_rect, m_before);
+    target.canvas.WriteRegion(m_rect, m_before);
     return m_rect;
 }
 
-CRect CRegionCommand::Redo(CDib& canvas)
+CRect CRegionCommand::Redo(EditTarget& target)
 {
-    canvas.WriteRegion(m_rect, m_after);
+    target.canvas.WriteRegion(m_rect, m_after);
     return m_rect;
 }
 
 size_t CRegionCommand::Bytes() const
 {
     return (m_before.size() + m_after.size()) * sizeof(uint32_t);
+}
+
+CRect CBackgroundCommand::Undo(EditTarget& target)
+{
+    target.background = m_before;
+    return target.canvas.Bounds();
+}
+
+CRect CBackgroundCommand::Redo(EditTarget& target)
+{
+    target.background = m_after;
+    return target.canvas.Bounds();
 }
 
 void CCommandHistory::Push(std::unique_ptr<IEditCommand> command)
@@ -43,26 +55,26 @@ void CCommandHistory::Clear()
     m_baseId = m_nextId++; // 이전 문서의 상태 번호와 겹치지 않게 새 번호를 쓴다
 }
 
-bool CCommandHistory::Undo(CDib& canvas, CRect& changed)
+bool CCommandHistory::Undo(EditTarget& target, CRect& changed)
 {
     if (m_undo.empty())
         return false;
 
     Entry entry = std::move(m_undo.back());
     m_undo.pop_back();
-    changed = entry.command->Undo(canvas);
+    changed = entry.command->Undo(target);
     m_redo.push_back(std::move(entry));
     return true;
 }
 
-bool CCommandHistory::Redo(CDib& canvas, CRect& changed)
+bool CCommandHistory::Redo(EditTarget& target, CRect& changed)
 {
     if (m_redo.empty())
         return false;
 
     Entry entry = std::move(m_redo.back());
     m_redo.pop_back();
-    changed = entry.command->Redo(canvas);
+    changed = entry.command->Redo(target);
     m_undo.push_back(std::move(entry));
     return true;
 }

@@ -10,6 +10,9 @@ namespace
 {
     const COLORREF kWorkspaceColor = RGB(203, 213, 228);
     constexpr int kMarginDip = 8; // 96 DPI 기준 캔버스 바깥 여백
+    constexpr int kCheckerDip = 8; // 투명 배경 격자 한 칸 크기
+    constexpr uint32_t kCheckerLight = 0xFFFFFF;
+    constexpr uint32_t kCheckerDark = 0xD9D9D9;
 
     bool IsShiftDown()
     {
@@ -142,16 +145,60 @@ void CCanvasView::OnPaint()
 
     memDC.FillSolidRect(client, kWorkspaceColor);
 
-    if (HasCanvas())
-    {
-        const CDib& canvas = m_document->Canvas();
-        const CRect canvasRect = CanvasRectInClient();
-        ::BitBlt(memDC.GetSafeHdc(), canvasRect.left, canvasRect.top, canvas.Width(), canvas.Height(),
-                 canvas.GetDC(), 0, 0, SRCCOPY);
-    }
+    // 다시 그려야 하는 부분만 배경과 합성한다. (그리는 중에는 붓 주변 작은 영역만 갱신된다)
+    CRect visible;
+    if (HasCanvas() && visible.IntersectRect(CanvasRectInClient(), &dc.m_ps.rcPaint))
+        DrawCanvas(memDC, visible);
 
     dc.BitBlt(0, 0, client.Width(), client.Height(), &memDC, 0, 0, SRCCOPY);
     memDC.SelectObject(oldBitmap);
+}
+
+void CCanvasView::DrawCanvas(CDC& dc, const CRect& clientRect)
+{
+    const CDib& canvas = m_document->Canvas();
+    const CanvasBackground& background = m_document->Background();
+    const CPoint origin = CanvasOrigin();
+    const CRect src(clientRect.left - origin.x, clientRect.top - origin.y,
+                    clientRect.right - origin.x, clientRect.bottom - origin.y);
+    const int width = src.Width();
+    const int height = src.Height();
+
+    m_composeBuffer.resize(static_cast<size_t>(width) * height);
+    const auto* pixels = reinterpret_cast<const uint32_t*>(canvas.Bits());
+    const uint32_t solid = Pixel::FromColor(background.color);
+    const int cell = (std::max)(1, ::MulDiv(kCheckerDip, static_cast<int>(::GetDpiForWindow(m_hWnd)), 96));
+
+    for (int y = 0; y < height; ++y)
+    {
+        const int cy = src.top + y;
+        const uint32_t* in = pixels + static_cast<size_t>(cy) * canvas.Width() + src.left;
+        uint32_t* out = &m_composeBuffer[static_cast<size_t>(y) * width];
+        const int rowParity = (cy / cell) & 1;
+        for (int x = 0; x < width; ++x)
+        {
+            const uint32_t p = in[x];
+            if ((p >> 24) == 0)
+            {
+                out[x] = p; // 불투명 픽셀이 대부분이므로 먼저 확인한다
+                continue;
+            }
+            uint32_t back = solid;
+            if (background.transparent)
+                back = ((((src.left + x) / cell) & 1) ^ rowParity) ? kCheckerDark : kCheckerLight;
+            out[x] = Pixel::Over(p, back);
+        }
+    }
+
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = width;
+    bi.bmiHeader.biHeight = -height; // top-down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    ::SetDIBitsToDevice(dc.GetSafeHdc(), clientRect.left, clientRect.top, width, height, 0, 0, 0, height,
+                        m_composeBuffer.data(), &bi, DIB_RGB_COLORS);
 }
 
 BOOL CCanvasView::OnEraseBkgnd(CDC* /*pDC*/)

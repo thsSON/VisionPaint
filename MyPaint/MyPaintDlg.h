@@ -37,6 +37,8 @@ protected:
     afx_msg void OnAppExit();
     afx_msg void OnEditUndo();
     afx_msg void OnEditRedo();
+    afx_msg void OnImageBackgroundColor();
+    afx_msg void OnImageTransparentBackground();
 
     DECLARE_MESSAGE_MAP()
 
@@ -50,6 +52,9 @@ private:
 
     void OnDocumentReplaced();
     void OnCanvasEdited();
+    void ApplyBackground(const CanvasBackground& background);
+    // 문서 내용이 바뀐 뒤(실행 취소, 열기 등) 화면 전체를 맞춘다.
+    void RefreshDocumentView();
     void UpdateTitle();
     void UpdateCursorStatus(bool inside, CPoint canvasPt);
     void UpdateCanvasSizeStatus();

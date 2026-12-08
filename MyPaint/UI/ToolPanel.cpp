@@ -27,6 +27,7 @@ namespace
     constexpr int kColorSlotWidth = 44;
     constexpr int kPaletteCell = 22;
     constexpr int kEditColorWidth = 58;
+    constexpr int kSlotBackground = 2;
 
     constexpr ToolId kDrawingTools[] = { ToolId::Pencil, ToolId::Brush, ToolId::Eraser, ToolId::Fill, ToolId::Picker };
     constexpr ToolId kShapeTools[] = { ToolId::Line, ToolId::Rectangle, ToolId::Ellipse };
@@ -43,7 +44,6 @@ namespace
     };
     constexpr int kPaletteCount = static_cast<int>(sizeof(kPalette) / sizeof(kPalette[0]));
 
-    // 색 편집 대화 상자의 "사용자 지정 색"은 프로그램이 켜져 있는 동안 유지한다.
     COLORREF g_customColors[16] = {
         RGB(255, 255, 255), RGB(255, 255, 255), RGB(255, 255, 255), RGB(255, 255, 255),
         RGB(255, 255, 255), RGB(255, 255, 255), RGB(255, 255, 255), RGB(255, 255, 255),
@@ -67,6 +67,18 @@ BOOL CToolPanel::Create(CWnd* parent, UINT id)
     const CString className = AfxRegisterWndClass(0, ::LoadCursor(nullptr, IDC_ARROW), nullptr, nullptr);
     return CWnd::CreateEx(0, className, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
                           CRect(0, 0, 0, 0), parent, id);
+}
+
+COLORREF* CToolPanel::CustomColors()
+{
+    return g_customColors;
+}
+
+void CToolPanel::SetBackgroundPreview(const CanvasBackground& background)
+{
+    m_background = background;
+    if (GetSafeHwnd() != nullptr)
+        Invalidate(FALSE);
 }
 
 void CToolPanel::SetCurrentTool(ToolId tool)
@@ -139,10 +151,10 @@ void CToolPanel::Layout()
 
     addGrid(ItemKind::Width, kLineWidths, _countof(kLineWidths), 2, kWidthButtonWidth, L"두께");
 
-    // 색 그룹: 색 1, 색 2, 팔레트, 색 편집
+    // 색 그룹: 색 1, 색 2, 배경, 팔레트, 색 편집
     const int colorGroupLeft = x;
     const int slotWidth = Scale(kColorSlotWidth);
-    for (int slot = 0; slot < 2; ++slot)
+    for (int slot = 0; slot <= kSlotBackground; ++slot)
     {
         m_items.push_back(Item{ ItemKind::ColorSlot, slot, CRect(x, top, x + slotWidth, top + contentHeight) });
         x += slotWidth + gap;
@@ -211,7 +223,15 @@ void CToolPanel::Activate(const Item& item, MouseButton button)
         NotifySettingsChanged();
         break;
     case ItemKind::ColorSlot:
-        EditColor(item.value);
+        if (item.value == kSlotBackground)
+        {
+            if (onEditBackground)
+                onEditBackground();
+        }
+        else
+        {
+            EditColor(item.value);
+        }
         break;
     case ItemKind::Palette:
         (button == MouseButton::Left ? m_settings->primaryColor : m_settings->secondaryColor) = kPalette[item.value];
@@ -363,17 +383,33 @@ void CToolPanel::DrawItem(CDC& dc, const Item& item, bool hover) const
     case ItemKind::ColorSlot:
     {
         DrawButtonFrame(dc, rect, false, hover);
-        const COLORREF color = item.value == 0 ? m_settings->primaryColor : m_settings->secondaryColor;
         const int swatch = Scale(26);
         CRect sw(rect.CenterPoint().x - swatch / 2, rect.top + Scale(4), 0, 0);
         sw.right = sw.left + swatch;
         sw.bottom = sw.top + swatch;
-        dc.FillSolidRect(sw, color);
+        if (item.value == kSlotBackground && m_background.transparent)
+        {
+            // 투명 배경은 캔버스와 같은 격자 무늬로 보여 준다.
+            const int cell = swatch / 4;
+            for (int cy = 0; cy < 4; ++cy)
+                for (int cx = 0; cx < 4; ++cx)
+                    dc.FillSolidRect(sw.left + cx * cell, sw.top + cy * cell,
+                                     cx == 3 ? swatch - 3 * cell : cell, cy == 3 ? swatch - 3 * cell : cell,
+                                     ((cx + cy) & 1) ? RGB(217, 217, 217) : RGB(255, 255, 255));
+        }
+        else
+        {
+            const COLORREF color = item.value == 0 ? m_settings->primaryColor
+                                 : item.value == 1 ? m_settings->secondaryColor
+                                 : m_background.color;
+            dc.FillSolidRect(sw, color);
+        }
         CBrush border(kSwatchBorder);
         dc.FrameRect(sw, &border);
 
+        static const wchar_t* const kSlotNames[] = { L"색 1", L"색 2", L"배경" };
         CRect label(rect.left, sw.bottom, rect.right, rect.bottom);
-        dc.DrawText(item.value == 0 ? L"색 1" : L"색 2", label, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        dc.DrawText(kSlotNames[item.value], label, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         break;
     }
     case ItemKind::Palette:

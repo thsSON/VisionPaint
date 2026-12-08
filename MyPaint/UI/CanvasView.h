@@ -54,6 +54,8 @@ private:
     int Margin() const;
     CPoint CanvasOrigin() const;
     CRect CanvasRectInClient() const;
+    // 캔버스의 clientRect 부분을 배경(단색 또는 격자)과 합성해서 dc에 그린다.
+    void DrawCanvas(CDC& dc, const CRect& clientRect);
     ToolContext MakeContext();
     void InvalidateCanvasRect(const CRect& canvasRect);
 
@@ -68,5 +70,6 @@ private:
     bool m_stroking = false;
     MouseButton m_strokeButton = MouseButton::Left;
     CRect m_strokeDirty; // 이번 획에서 바뀐 캔버스 영역
+    std::vector<uint32_t> m_composeBuffer; // 화면 합성용 (매번 할당하지 않도록 재사용)
     bool m_trackingLeave = false;
 };

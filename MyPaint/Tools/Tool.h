@@ -25,7 +25,7 @@ constexpr int kToolCount = 8;
 struct ToolSettings
 {
     COLORREF primaryColor = RGB(0, 0, 0);         // 왼쪽 버튼으로 그리는 색 (색 1)
-    COLORREF secondaryColor = RGB(255, 255, 255); // 오른쪽 버튼으로 그리는 색 (색 2), 지우개 색
+    COLORREF secondaryColor = RGB(255, 255, 255); // 오른쪽 버튼으로 그리는 색 (색 2)
     int lineWidth = 1;
 
     int EraserSize() const { return (std::max)(4, lineWidth * 3); }

@@ -35,6 +35,8 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_COMMAND(ID_APP_EXIT, &CMyPaintDlg::OnAppExit)
     ON_COMMAND(ID_EDIT_UNDO, &CMyPaintDlg::OnEditUndo)
     ON_COMMAND(ID_EDIT_REDO, &CMyPaintDlg::OnEditRedo)
+    ON_COMMAND(ID_IMAGE_BACKGROUND_COLOR, &CMyPaintDlg::OnImageBackgroundColor)
+    ON_COMMAND(ID_IMAGE_TRANSPARENT_BACKGROUND, &CMyPaintDlg::OnImageTransparentBackground)
 END_MESSAGE_MAP()
 
 CMyPaintDlg::CMyPaintDlg(CWnd* pParent) : CDialog(IDD_MYPAINT_DIALOG, pParent)
@@ -66,6 +68,8 @@ BOOL CMyPaintDlg::OnInitDialog()
     m_toolPanel.Create(this, IDC_TOOLPANEL);
     m_toolPanel.SetSettings(&m_toolSettings);
     m_toolPanel.onToolSelected = [this](ToolId tool) { SelectTool(tool); };
+    m_toolPanel.onEditBackground = [this]() { OnImageBackgroundColor(); };
+    m_toolPanel.SetBackgroundPreview(m_document.Background());
 
     m_canvas.Create(this, IDC_CANVAS);
     m_canvas.SetDocument(&m_document);
@@ -75,6 +79,16 @@ BOOL CMyPaintDlg::OnInitDialog()
     m_canvas.onColorPicked = [this]() { OnColorPicked(); };
 
     SelectTool(ToolId::Pencil);
+
+    // 명령줄로 받은 파일을 연다. (탐색기에서 exe에 그림을 끌어다 놓는 경우 등)
+    if (__argc > 1)
+    {
+        CString error;
+        if (m_document.Open(__wargv[1], error))
+            OnDocumentReplaced();
+        else
+            ShowError(error);
+    }
 
     SetInitialWindowPlacement();
     RecalcLayout();
@@ -173,6 +187,46 @@ void CMyPaintDlg::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
     // 대화 상자에는 ON_UPDATE_COMMAND_UI가 동작하지 않으므로 메뉴를 열 때 직접 갱신한다.
     pPopupMenu->EnableMenuItem(ID_EDIT_UNDO, MF_BYCOMMAND | (m_document.CanUndo() ? MF_ENABLED : MF_GRAYED));
     pPopupMenu->EnableMenuItem(ID_EDIT_REDO, MF_BYCOMMAND | (m_document.CanRedo() ? MF_ENABLED : MF_GRAYED));
+    pPopupMenu->CheckMenuItem(ID_IMAGE_TRANSPARENT_BACKGROUND,
+                              MF_BYCOMMAND | (m_document.Background().transparent ? MF_CHECKED : MF_UNCHECKED));
+}
+
+void CMyPaintDlg::OnImageBackgroundColor()
+{
+    if (m_canvas.IsStroking())
+        return;
+
+    CColorDialog dialog(m_document.Background().color, CC_FULLOPEN | CC_RGBINIT, this);
+    dialog.m_cc.lpCustColors = CToolPanel::CustomColors();
+    if (dialog.DoModal() != IDOK)
+        return;
+
+    CanvasBackground background;
+    background.color = dialog.GetColor(); // 색을 고르면 투명 배경은 해제된다
+    ApplyBackground(background);
+}
+
+void CMyPaintDlg::OnImageTransparentBackground()
+{
+    if (m_canvas.IsStroking())
+        return;
+
+    CanvasBackground background = m_document.Background();
+    background.transparent = !background.transparent;
+    ApplyBackground(background);
+}
+
+void CMyPaintDlg::ApplyBackground(const CanvasBackground& background)
+{
+    if (m_document.SetBackground(background))
+        RefreshDocumentView();
+}
+
+void CMyPaintDlg::RefreshDocumentView()
+{
+    m_canvas.Invalidate(FALSE);
+    m_toolPanel.SetBackgroundPreview(m_document.Background());
+    UpdateTitle();
 }
 
 void CMyPaintDlg::OnEditUndo()
@@ -180,10 +234,7 @@ void CMyPaintDlg::OnEditUndo()
     if (m_canvas.IsStroking())
         return;
     if (m_document.Undo())
-    {
-        m_canvas.Invalidate(FALSE);
-        UpdateTitle();
-    }
+        RefreshDocumentView();
 }
 
 void CMyPaintDlg::OnEditRedo()
@@ -191,10 +242,7 @@ void CMyPaintDlg::OnEditRedo()
     if (m_canvas.IsStroking())
         return;
     if (m_document.Redo())
-    {
-        m_canvas.Invalidate(FALSE);
-        UpdateTitle();
-    }
+        RefreshDocumentView();
 }
 
 void CMyPaintDlg::OnCanvasEdited()
@@ -317,7 +365,7 @@ bool CMyPaintDlg::ConfirmDiscardChanges()
 void CMyPaintDlg::OnDocumentReplaced()
 {
     m_canvas.OnDocumentReset();
-    UpdateTitle();
+    RefreshDocumentView();
     UpdateCanvasSizeStatus();
 }
 

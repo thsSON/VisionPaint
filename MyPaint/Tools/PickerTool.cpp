@@ -20,7 +20,8 @@ void CPickerTool::OnEnd(ToolContext& ctx, CPoint pt)
 
 void CPickerTool::Pick(ToolContext& ctx, CPoint pt)
 {
-    const COLORREF color = ctx.document.Canvas().GetPixel(pt.x, pt.y);
+    // 투명한 곳에서는 그 자리에 보이는 배경색을 집는다.
+    const COLORREF color = ctx.document.VisibleColorAt(pt);
     if (color == CLR_INVALID)
         return; // 캔버스 밖
 

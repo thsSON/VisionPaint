@@ -9,10 +9,11 @@
 bool CPaintDocument::New(int width, int height)
 {
     CDib canvas;
-    if (!canvas.Create(width, height, RGB(255, 255, 255)))
+    if (!canvas.Create(width, height, Pixel::kTransparent))
         return false;
 
     m_canvas.Swap(canvas);
+    m_background = CanvasBackground{};
     m_path.Empty();
     ResetHistory();
     return true;
@@ -21,10 +22,14 @@ bool CPaintDocument::New(int width, int height)
 bool CPaintDocument::Open(const CString& path, CString& error)
 {
     CDib canvas;
-    if (!ImageIO::Load(path, canvas, error))
+    bool hasTransparency = false;
+    if (!ImageIO::Load(path, canvas, hasTransparency, error))
         return false;
 
     m_canvas.Swap(canvas);
+    // 투명한 픽셀이 있는 그림은 격자 배경으로 열어 투명한 부분이 보이게 한다.
+    m_background = CanvasBackground{};
+    m_background.transparent = hasTransparency;
     m_path = path;
     ResetHistory();
     return true;
@@ -32,7 +37,7 @@ bool CPaintDocument::Open(const CString& path, CString& error)
 
 bool CPaintDocument::SaveAs(const CString& path, CString& error)
 {
-    if (!ImageIO::Save(path, m_canvas, error))
+    if (!ImageIO::Save(path, m_canvas, m_background, error))
         return false;
 
     m_path = path;
@@ -70,10 +75,28 @@ bool CPaintDocument::CommitEdit(const CRect& dirty)
     return true;
 }
 
+bool CPaintDocument::SetBackground(const CanvasBackground& background)
+{
+    if (background == m_background)
+        return false;
+
+    m_history.Push(std::make_unique<CBackgroundCommand>(m_background, background));
+    m_background = background;
+    return true;
+}
+
+COLORREF CPaintDocument::VisibleColorAt(CPoint pt) const
+{
+    if (!m_canvas.Bounds().PtInRect(pt))
+        return CLR_INVALID;
+    return Pixel::ToColor(Pixel::Over(m_canvas.PixelAt(pt.x, pt.y), m_background.FlattenColor()));
+}
+
 bool CPaintDocument::Undo()
 {
+    EditTarget target = Target();
     CRect changed;
-    if (!m_history.Undo(m_canvas, changed))
+    if (!m_history.Undo(target, changed))
         return false;
     m_shadow.CopyRegionFrom(m_canvas, changed);
     return true;
@@ -81,8 +104,9 @@ bool CPaintDocument::Undo()
 
 bool CPaintDocument::Redo()
 {
+    EditTarget target = Target();
     CRect changed;
-    if (!m_history.Redo(m_canvas, changed))
+    if (!m_history.Redo(target, changed))
         return false;
     m_shadow.CopyRegionFrom(m_canvas, changed);
     return true;

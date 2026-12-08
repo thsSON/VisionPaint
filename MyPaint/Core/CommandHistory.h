@@ -2,7 +2,16 @@
 
 #include <deque>
 
+#include "Core/CanvasBackground.h"
+
 class CDib;
+
+// 명령이 바꿀 수 있는 문서 상태
+struct EditTarget
+{
+    CDib& canvas;
+    CanvasBackground& background;
+};
 
 // 되돌릴 수 있는 작업 하나 (Command 패턴).
 class IEditCommand
@@ -10,9 +19,9 @@ class IEditCommand
 public:
     virtual ~IEditCommand() = default;
 
-    // 캔버스에 적용하고, 바뀐 영역을 돌려준다.
-    virtual CRect Undo(CDib& canvas) = 0;
-    virtual CRect Redo(CDib& canvas) = 0;
+    // 문서에 적용하고, 캔버스에서 다시 그려야 할 영역을 돌려준다.
+    virtual CRect Undo(EditTarget& target) = 0;
+    virtual CRect Redo(EditTarget& target) = 0;
     virtual size_t Bytes() const = 0;
 };
 
@@ -22,14 +31,30 @@ class CRegionCommand : public IEditCommand
 public:
     CRegionCommand(const CRect& rect, std::vector<uint32_t> before, std::vector<uint32_t> after);
 
-    CRect Undo(CDib& canvas) override;
-    CRect Redo(CDib& canvas) override;
+    CRect Undo(EditTarget& target) override;
+    CRect Redo(EditTarget& target) override;
     size_t Bytes() const override;
 
 private:
     CRect m_rect;
     std::vector<uint32_t> m_before;
     std::vector<uint32_t> m_after;
+};
+
+// 캔버스 배경 변경
+class CBackgroundCommand : public IEditCommand
+{
+public:
+    CBackgroundCommand(const CanvasBackground& before, const CanvasBackground& after)
+        : m_before(before), m_after(after) {}
+
+    CRect Undo(EditTarget& target) override;
+    CRect Redo(EditTarget& target) override;
+    size_t Bytes() const override { return sizeof(*this); }
+
+private:
+    CanvasBackground m_before;
+    CanvasBackground m_after;
 };
 
 // 실행 취소/다시 실행 스택. 단계 수와 메모리 총량이 상한을 넘으면 오래된 것부터 버린다.
@@ -44,8 +69,8 @@ public:
 
     bool CanUndo() const { return !m_undo.empty(); }
     bool CanRedo() const { return !m_redo.empty(); }
-    bool Undo(CDib& canvas, CRect& changed);
-    bool Redo(CDib& canvas, CRect& changed);
+    bool Undo(EditTarget& target, CRect& changed);
+    bool Redo(EditTarget& target, CRect& changed);
 
     // 현재 상태를 가리키는 번호. 저장 시점의 번호와 비교해 "변경됨"을 판단한다.
     uint64_t StateId() const;

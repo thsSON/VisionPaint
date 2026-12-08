@@ -1,9 +1,46 @@
 #pragma once
 
+// 픽셀 값(uint32_t, 메모리 순서 B, G, R, T).
+// 맨 위 바이트 T는 알파가 아니라 "투명도"다: 0 = 불투명, 255 = 완전 투명.
+// GDI는 32bpp DIB에 그릴 때 맨 위 바이트를 0으로 쓰므로, 연필·도형·글자처럼 GDI로 그린 픽셀은
+// 따로 처리하지 않아도 불투명이 된다. (알파를 그대로 쓰면 GDI로 그린 픽셀이 모두 투명해진다.)
+namespace Pixel
+{
+    // 완전히 투명한 픽셀은 RGB를 0으로 맞춘 이 값 하나로 쓴다. (채우기에서 같은 색으로 비교하기 위해)
+    constexpr uint32_t kTransparent = 0xFF000000u;
+
+    inline uint32_t FromColor(COLORREF c)
+    {
+        return (static_cast<uint32_t>(GetRValue(c)) << 16) | (static_cast<uint32_t>(GetGValue(c)) << 8)
+            | static_cast<uint32_t>(GetBValue(c));
+    }
+
+    inline COLORREF ToColor(uint32_t p)
+    {
+        return RGB((p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF);
+    }
+
+    inline uint8_t Transparency(uint32_t p) { return static_cast<uint8_t>(p >> 24); }
+
+    // 픽셀을 불투명한 배경색(0x00RRGGBB) 위에 합성한 불투명 픽셀.
+    inline uint32_t Over(uint32_t p, uint32_t background)
+    {
+        const uint32_t t = p >> 24;
+        if (t == 0)
+            return p;
+        if (t == 255)
+            return background & 0x00FFFFFFu;
+        const uint32_t o = 255 - t;
+        auto mix = [&](int shift) {
+            return (((p >> shift) & 0xFF) * o + ((background >> shift) & 0xFF) * t + 127) / 255 << shift;
+        };
+        return mix(16) | mix(8) | mix(0);
+    }
+}
+
 // 32bpp top-down DIB Section 래퍼.
 // - 픽셀 메모리에 직접 접근할 수 있고(Bits), 동시에 GDI로 그릴 수 있다(GetDC).
-// - 픽셀 형식은 BGRA(메모리 순서 B, G, R, A)이며, 알파 바이트는 사용하지 않는다.
-//   (GDI 그리기는 알파를 0으로 만들 수 있으므로 화면 표시와 저장 모두 알파를 무시한다.)
+// - 픽셀 형식은 위 Pixel 설명을 따른다.
 class CDib
 {
 public:
@@ -16,7 +53,8 @@ public:
     CDib(const CDib&) = delete;
     CDib& operator=(const CDib&) = delete;
 
-    bool Create(int width, int height, COLORREF fill);
+    // fill: Pixel 형식의 값. 0(불투명 검정)이면 채우는 작업을 건너뛴다(DIB Section은 0으로 시작).
+    bool Create(int width, int height, uint32_t fill);
     void Destroy();
     void Swap(CDib& other) noexcept;
 
@@ -34,8 +72,11 @@ public:
     // 비트맵이 선택된 메모리 DC. 객체가 살아 있는 동안 유효하다.
     HDC GetDC() const { return m_hDC; }
 
-    void Fill(COLORREF color);
-    COLORREF GetPixel(int x, int y) const;
+    void Fill(uint32_t pixel);
+    // rect를 이미지 안으로 잘라서 채운다.
+    void FillRect(const CRect& rect, uint32_t pixel);
+    // 범위 밖이면 Pixel::kTransparent
+    uint32_t PixelAt(int x, int y) const;
 
     // 같은 크기의 사본을 만든다.
     bool CopyFrom(const CDib& source);

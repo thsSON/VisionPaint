@@ -27,6 +27,7 @@
     <ClInclude Include="pch.h"><Filter>App</Filter></ClInclude>
     <ClInclude Include="targetver.h"><Filter>App</Filter></ClInclude>
     <ClInclude Include="Resource.h"><Filter>Resources</Filter></ClInclude>
+    <ClInclude Include="Core\CanvasBackground.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\CommandHistory.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\Dib.h"><Filter>Core</Filter></ClInclude>
     <ClInclude Include="Core\PaintDocument.h"><Filter>Core</Filter></ClInclude>
