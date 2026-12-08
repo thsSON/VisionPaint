@@ -151,9 +151,47 @@
 | **ROI 적용** | 선택 영역이 있으면 1~5번을 그 영역에만 적용하고, 히스토그램도 ROI 기준으로 계산 | 필수 |
 | **픽셀 값 표시** | 상태 표시줄에 커서 위치 `(x, y)`의 `RGB(r, g, b)`와 Gray 값 표시 | 필수 |
 | **처리 시간 측정** | `QueryPerformanceCounter`로 측정해 상태 표시줄에 표시. 예: `Gaussian 3×3 (1920×1080): 8.2 ms` | 필수 |
+| **파이프라인 레시피** | 여러 필터를 순서대로 연결해 한 번에 적용 (3.2.1) | 필수 |
 | **처리 전/후 비교** | 미리보기 대화 상자에서 원본과 결과를 토글하거나 나란히 표시 | 확장 |
-| 처리 레시피 | 적용한 연산과 파라미터를 순서대로 기록해 다른 이미지에 다시 적용 | P2 |
+| **로그 파일** | 연산, 파라미터, 처리 시간, 성공/실패를 파일로 기록 (3.2.2) | 확장 |
+| **멀티스레드 병렬 처리** | 행 묶음(band) 분할로 병렬 처리하고 단일 스레드와 성능 비교 (3.2.3) | 확장 |
+| 명령줄 일괄 처리 | `MyPaint.exe --pipeline "..." in.png out.png`로 창 없이 처리 (3.2.1) | P2 |
 | 라인 프로파일 | 직선을 그으면 그 선 위의 밝기 값을 그래프로 표시 | P2 |
+
+#### 3.2.1 파이프라인 레시피
+비전 장비의 "검사 레시피"처럼, 전처리 단계를 묶어 저장하고 다른 이미지에 그대로 다시 적용하는 기능이다.
+
+- **문법**: `필터이름[:파라미터[:파라미터...]]`을 쉼표로 연결한다. 공백은 무시하고 이름은 대소문자를 구분하지 않는다.
+  ```
+  grayscale, gaussian, threshold:otsu
+  brightness:20:1.2, sharpen, threshold:128:invert
+  ```
+- **GUI (`CPipelineDlg`)**: 단계 추가/삭제/순서 변경, 단계별 파라미터 편집, 전체 결과 미리보기, 단계별 처리 시간 표시, 레시피 텍스트 직접 편집.
+- **저장/불러오기**: `.recipe` 텍스트 파일 한 줄에 위 문법으로 저장 (UTF-8).
+- **적용**: 단계마다 임시 버퍼를 번갈아 쓰는(ping-pong) 방식으로 순서대로 처리한다. ROI가 있으면 모든 단계를 ROI에 적용하고, **파이프라인 전체를 실행 취소 1회로 되돌린다**.
+- **오류 처리**: 모르는 필터 이름이나 잘못된 파라미터는 적용 전에 "몇 번째 단계의 무엇이 잘못됐는지" 알려 주고 아무것도 바꾸지 않는다.
+- **(P2) 명령줄 일괄 처리**: `CWinApp::InitInstance`에서 인자를 해석해 대화 상자를 띄우지 않고 처리한 뒤 종료한다. 결과는 종료 코드(0 성공 / 1 인자 오류 / 2 입출력 오류 / 3 처리 오류)와 로그로 남기고, 콘솔에서 실행했으면 `AttachConsole(ATTACH_PARENT_PROCESS)`로 그 콘솔에 출력한다.
+
+#### 3.2.2 로그 파일
+- **기록 내용** (한 줄에 한 작업):
+  ```
+  2026-12-08 14:03:21.512 | INFO  | Pipeline | grayscale,gaussian,threshold:otsu(T=117) | 1920x1080 ROI(100,80,640,480) | 3 threads | 6.8 ms | OK
+  2026-12-08 14:05:02.090 | ERROR | Open     | C:\...\broken.png | CImage::Load failed (0x80004005)
+  ```
+  시각, 수준(INFO/WARN/ERROR), 작업, 파라미터(자동으로 정해진 값 포함), 이미지/ROI 크기, 스레드 수, 처리 시간, 결과
+- **위치**: 실행 파일 옆 `logs\MyPaint_YYYYMMDD.log`. 쓰기 권한이 없으면 `%LOCALAPPDATA%\MyPaint\logs\`로 바꿔 쓴다.
+- **원칙**: 로그 쓰기가 실패해도 **프로그램 동작에는 영향이 없다**. 날짜별로 파일을 나누고, 오래된 파일(예: 30일 초과)은 시작할 때 정리한다. 메뉴 [비전 > 로그 폴더 열기]를 제공한다.
+- **대상**: 비전 연산, 파이프라인, 파일 열기/저장 결과, 예외. 그리기 획 하나하나는 기록하지 않는다(로그가 지나치게 많아짐).
+
+#### 3.2.3 멀티스레드 병렬 처리
+- **분할 방식**: 이미지를 **행 묶음(band)** 으로 나눈다. 3×3 커널은 위아래 한 줄씩만 더 읽으면 되므로, 타일 분할보다 구현이 단순하고 캐시 효율도 비슷하거나 낫다. 입력은 읽기 전용이고 출력 영역은 겹치지 않아 잠금(lock)이 필요 없다.
+- **스레드 수**: `std::thread::hardware_concurrency()` 기준(최대 값 설정 가능). 픽셀 수가 기준(예: 256×256)보다 작으면 단일 스레드로 처리한다(스레드 생성 비용이 더 큼).
+- **연산별 처리**:
+  - 컨볼루션: 계산량이 많아 효과가 가장 큼
+  - 그레이 변환, LUT, 이진화: 메모리 속도가 병목이라 효과가 작음 → 측정 결과를 그대로 README에 적는다
+  - 히스토그램: 스레드마다 지역 히스토그램을 따로 센 뒤 합친다(경쟁 조건 회피)
+- **설정**: [비전 > 멀티스레드 사용] 켜기/끄기와 스레드 수. 같은 이미지로 단일/멀티 처리 시간을 비교하는 **벤치마크 메뉴**를 둔다.
+- **검증**: 멀티스레드 결과가 단일 스레드 결과와 **픽셀 단위로 완전히 같아야** 한다(6.2절).
 
 ### 3.3 설계
 
@@ -162,19 +200,44 @@
              ├─ 밝기/대비...        ┐
              ├─ 이진화...           ├─ CFilterPreviewDlg (파라미터 슬라이더 + 미리보기 + 처리 시간)
              ├─ 필터(3×3) ▶ ...     ┘
-             └─ 히스토그램...       ── CHistogramDlg (모덜리스, 그래프/통계/CSV)
+             ├─ 파이프라인...       ── CPipelineDlg (단계 편집, 레시피 저장/불러오기)
+             ├─ 히스토그램...       ── CHistogramDlg (모덜리스, 그래프/통계/CSV)
+             ├─ 멀티스레드 사용 / 벤치마크...
+             └─ 로그 폴더 열기
 
-CFilterPreviewDlg / 메뉴 명령
-   → IImageFilter::Apply(src, dst, roi)     ← 순수 C++ (MFC 의존 없음)
+CFilterPreviewDlg / CPipelineDlg / 메뉴 명령
+   → FilterRegistry::Create("gaussian", params) → std::unique_ptr<FilterBase>
+   → Pipeline::Run(src, dst, roi, ExecOptions{threads})    ← 순수 C++ (MFC 의존 없음)
    → 결과를 ROI 영역에 반영하고 RegionCommand 등록 (실행 취소 가능)
+   → Logger에 결과 기록
 ```
 
-- **이미지 처리 엔진(`ImageProc`)을 UI와 분리한다.** 입력과 출력은 `ImageView { uint8_t* data; int width, height, stride; }`이고 MFC와 GDI 타입은 쓰지 않는다. 그래서 단위 검증이 쉽고, 다른 프로젝트로 옮겨 쓸 수 있다.
-- **`IImageFilter` 인터페이스**: `Name()`, `Apply(const ImageView& src, ImageView& dst, const Rect& roi)`. 필터마다 파라미터 구조체를 둔다. 새 필터를 추가해도 UI 코드는 거의 바뀌지 않는다.
+**클래스 관계 (OCP: 새 필터는 클래스 하나 + 등록 한 줄이면 메뉴, 파서, 로그 코드 수정 없이 추가된다)**
+```
+FilterBase (추상 클래스)
+ ├─ virtual const char* Name() const = 0;
+ ├─ virtual bool        SetParams(const std::vector<std::string>& args, std::string& err) = 0;
+ ├─ virtual std::string ParamsToString() const = 0;      // 레시피 저장과 로그에 사용
+ ├─ virtual int         Margin() const { return 0; }     // 이웃 픽셀 범위 (3×3이면 1) → 행 분할에 사용
+ ├─ virtual void        Prepare(const ImageView& src, const Rect& roi) {}  // 예: Otsu 임계값, LUT 계산
+ └─ virtual void        ApplyRows(const ImageView& src, ImageView& dst, const Rect& roi,
+                                  int rowBegin, int rowEnd) const = 0;    // 병렬화 단위
+     ├─ PointFilterBase      (픽셀 단위: LUT 기반) ← Grayscale, BrightnessContrast, Threshold
+     └─ Convolution3x3Filter (Kernel3x3 데이터로 동작) ← Box, Gaussian, Sharpen, Sobel, Laplacian, Custom
+
+FilterRegistry   이름 → 생성 함수. 정적 등록 매크로 REGISTER_FILTER("gaussian", GaussianFilter)
+RecipeParser     "grayscale,gaussian,threshold:otsu" ↔ std::vector<std::unique_ptr<FilterBase>>
+Pipeline         단계 목록 실행, ping-pong 버퍼, 단계별 처리 시간 수집
+ParallelExecutor 행 묶음 분할 + std::thread 실행 (Margin을 고려)
+```
+
+- **이미지 처리 엔진(`ImageProc`)을 UI와 분리한다.** 입력과 출력은 `ImageView { uint8_t* data; int width, height, stride; }`이고 MFC와 GDI 타입은 쓰지 않는다. 그래서 단위 검증이 쉽고, 다른 프로젝트나 명령줄 모드에서 그대로 쓸 수 있다.
+- **`Prepare`와 `ApplyRows`를 나눈 이유**: Otsu 임계값처럼 이미지 전체를 봐야 하는 계산은 `Prepare`에서 한 번만 하고, 픽셀 처리(`ApplyRows`)는 행 범위만 받아 서로 독립적으로 실행된다. 그래서 단일/멀티 스레드가 같은 코드를 쓴다.
 - **미리보기 성능**: 슬라이더를 움직이는 동안에는 화면 크기로 줄인 이미지에만 적용하고, 확인을 누를 때 원본 전체에 한 번 적용한다.
-- **실행 취소 연동**: 적용 전 ROI 픽셀을 `RegionCommand`에 저장하므로, 비전 연산도 그리기 작업과 똑같이 실행 취소/다시 실행된다.
-- **성능 원칙**: LUT, 정수 연산, 행 포인터 순회. 컨볼루션은 **경계와 내부를 따로 처리**해 안쪽 루프에서 분기를 없앤다. (P2) `std::thread`로 행을 나눠 병렬 처리하고 처리 시간을 비교한다.
-- **정확성 검증**: 솔루션 구성은 바꾸지 않고, Debug 빌드 전용 **자체 검증 함수**(`ImageProcSelfTest`)를 둔다. 정답이 알려진 작은 이미지로 확인한다(6.1절).
+- **실행 취소 연동**: 적용 전 ROI 픽셀을 `RegionCommand`에 저장하므로, 비전 연산과 파이프라인도 그리기 작업과 똑같이 실행 취소/다시 실행된다.
+- **성능 원칙**: LUT, 정수 연산, 행 포인터 순회. 컨볼루션은 **경계와 내부를 따로 처리**해 안쪽 루프에서 분기를 없앤다. 병렬화는 3.2.3절.
+- **로그(`Logger`)는 `ImageProc` 밖에 둔다.** 엔진은 처리 결과(시간, 자동으로 정한 파라미터)만 돌려주고, 기록은 호출하는 쪽(UI, 명령줄 모드)이 한다. 엔진의 MFC/파일 의존을 막기 위해서다.
+- **정확성 검증**: 솔루션 구성은 바꾸지 않고, Debug 빌드 전용 **자체 검증 함수**(`ImageProcSelfTest`)를 둔다. 정답이 알려진 작은 이미지로 확인한다(6.2절).
 
 ### 3.4 시연 시나리오 (README와 GIF에 사용)
 1. 부품/기판 샘플 이미지를 연다.
@@ -184,6 +247,9 @@ CFilterPreviewDlg / 메뉴 명령
 5. 이진화에서 Otsu를 누른다. 자동으로 찾은 임계값이 히스토그램에 표시되고 결과가 미리보기로 보인다.
 6. 적용한 뒤, 커서를 움직여 픽셀 값을 확인한다.
 7. `Ctrl+Z`로 단계별로 되돌려 원본을 복원한다.
+8. 파이프라인 대화 상자에서 `grayscale, gaussian, threshold:otsu`를 만들어 단계별 처리 시간을 확인하고 `.recipe`로 저장한다.
+9. 다른 샘플 이미지를 열어 저장한 레시피를 불러와 한 번에 적용한다. `Ctrl+Z` 한 번으로 전체가 되돌아간다.
+10. 벤치마크 메뉴로 단일/멀티 스레드 처리 시간을 비교하고, 로그 폴더를 열어 기록을 확인한다.
 
 ---
 
@@ -200,7 +266,9 @@ CFilterPreviewDlg / 메뉴 명령
 | 메모리 상한 | 실행 취소 기록 총 256MB 또는 100단계를 넘으면 오래된 것부터 삭제 | 큰 이미지에서도 안정적 |
 | 이미지 입출력 | `CImage` (ATL/MFC, 내부적으로 GDI+) | SDK 범위 안에서 PNG/JPG 지원 |
 | 도구 | Strategy 패턴 (`ITool` 인터페이스) | 도구 추가가 쉬움 |
-| 이미지 처리 | MFC/GDI와 무관한 순수 C++ 엔진(`ImageProc`) + `IImageFilter` 인터페이스 | UI와 분리해 검증과 재사용이 쉬움. 크롭/리사이즈/반전도 이 엔진을 사용 |
+| 이미지 처리 | MFC/GDI와 무관한 순수 C++ 엔진(`ImageProc`) + `FilterBase` 추상 클래스 + `FilterRegistry` | UI와 분리해 검증과 재사용이 쉬움. 새 필터 추가 시 기존 코드 수정 없음(OCP). 크롭/리사이즈/반전도 이 엔진을 사용 |
+| 병렬 처리 | `std::thread` + 행 묶음 분할, 출력 영역이 겹치지 않게 나눔 | 잠금 없이 병렬화, 단일 스레드와 같은 결과 보장 |
+| 로그 | 엔진 밖의 `Logger`가 날짜별 텍스트 파일에 기록, 실패해도 무시 | 추적성 확보, 엔진의 파일 의존 방지 |
 | 처리 버퍼 | 입력과 출력 버퍼 분리, 32bpp BGRA 그대로 처리(알파는 유지) | 컨볼루션처럼 이웃 픽셀을 읽는 연산에서 제자리 연산 오류 방지 |
 | DPI | PerMonitor 인식 유지. UI 크기는 `GetDpiForWindow`로 환산 | 이미 프로젝트 설정에 켜져 있음 |
 | 단축키 | Accelerator 테이블 + `PreTranslateMessage`에서 `TranslateAccelerator` | 대화 상자는 기본으로 단축키를 처리하지 않음 |
@@ -228,17 +296,28 @@ Tools (Strategy)
 
 ImageProc (나만의 기능: 순수 C++, MFC 의존 없음)
  ├─ ImageView               data, width, height, stride (+ ROI Rect)
- ├─ IImageFilter            Name(), Apply(src, dst, roi)
- ├─ GrayscaleFilter, BrightnessContrastFilter(LUT), ThresholdFilter
- ├─ Convolution3x3Filter    Kernel3x3 { int k[9]; int divisor; int offset; } + 프리셋
- ├─ Histogram               채널별 256 bin, 통계, Otsu 임계값 계산
+ ├─ FilterBase              추상 클래스 (3.3절)
+ │   ├─ PointFilterBase     LUT 기반 픽셀 연산 공통부
+ │   │   ├─ GrayscaleFilter, BrightnessContrastFilter, ThresholdFilter(수동/Otsu)
+ │   └─ Convolution3x3Filter  Kernel3x3 { int k[9]; int divisor; int offset; } + 프리셋
+ ├─ FilterRegistry          이름 → 생성 함수 (정적 등록)
+ ├─ RecipeParser            레시피 문자열 ↔ 필터 목록, 오류 위치 보고
+ ├─ Pipeline                단계 실행, ping-pong 버퍼, 단계별 시간
+ ├─ ParallelExecutor        행 묶음 분할 병렬 실행
+ ├─ Histogram               채널별 256 bin, 통계, Otsu 임계값 계산 (병렬 시 지역 히스토그램 합산)
  ├─ Geometry                Crop, Resize(Nearest/Bilinear), Flip, Rotate90/180
  └─ ImageProcSelfTest       (Debug 전용) 정답이 알려진 값으로 검증
 
 Vision UI
  ├─ CFilterPreviewDlg       파라미터 슬라이더, 미리보기, 전/후 비교, 처리 시간
+ ├─ CPipelineDlg            단계 추가/삭제/순서 변경, 파라미터 편집, 레시피 저장/불러오기
  ├─ CHistogramDlg           모덜리스, 그래프(자체 그리기), 통계, CSV 내보내기
+ ├─ CBenchmarkDlg           단일/멀티 스레드 처리 시간 비교
  └─ ScopedTimer             QueryPerformanceCounter 기반 시간 측정
+
+Infra
+ ├─ Logger                  날짜별 로그 파일, 위치 대체, 실패 무시, 오래된 파일 정리
+ └─ CommandLineRunner       (P2) 창 없이 --pipeline 일괄 처리, 종료 코드
 
 Utils
  ├─ ImageIO                 CImage로 불러오기/저장, CDib와 변환
@@ -254,7 +333,8 @@ MyPaint/
  ├─ Tools/      ITool 및 각 도구
  ├─ UI/         CCanvasView, CToolPanel, 기타 대화 상자(크기 조정, 캔버스 속성)
  ├─ ImageProc/  이미지 처리 엔진 (MFC 의존 없음)
- ├─ Vision/     CFilterPreviewDlg, CHistogramDlg, ScopedTimer
+ ├─ Vision/     CFilterPreviewDlg, CPipelineDlg, CHistogramDlg, CBenchmarkDlg, ScopedTimer
+ ├─ Infra/      Logger, CommandLineRunner
  ├─ Utils/      ImageIO, Clipboard, FloodFill
  └─ res/
 ```
@@ -275,11 +355,13 @@ MyPaint/
 ```
 [비전] 메뉴 명령
   → 대상 영역 결정: 선택 영역이 있으면 ROI, 없으면 전체 이미지
-  → (파라미터가 있으면) CFilterPreviewDlg: 슬라이더 → 축소본에 Apply → 미리보기
+  → 필터 생성: FilterRegistry::Create(이름, 파라미터)  (파이프라인이면 RecipeParser가 목록 생성)
+  → (파라미터가 있으면) 미리보기 대화 상자: 슬라이더 → 축소본에 실행 → 미리보기
   → 확인: 원본 ROI를 RegionCommand에 백업
-  → ScopedTimer 시작 → IImageFilter::Apply(src, dst, roi) → 시간 기록
+  → Pipeline::Run (단계마다 Prepare → ParallelExecutor로 ApplyRows 분할 실행 → 시간 기록)
   → 결과를 DIB에 반영, 변경 플래그 설정, 히스토그램 창이 열려 있으면 갱신
-  → 상태 표시줄에 "필터 이름 (W×H): N ms"
+  → 상태 표시줄에 "필터 이름 (W×H): N ms", Logger에 한 줄 기록
+  → 오류가 나면 원본 유지, 메시지 표시, ERROR 로그
 ```
 
 ---
@@ -294,12 +376,12 @@ MyPaint/
 | **M1. 뼈대** | 메뉴, 레이아웃(`OnSize`), `CCanvasView`, `CDib`, 더블 버퍼링, 연필, 새로 만들기/열기/저장 | 그리고 저장한 PNG를 다른 뷰어로 열 수 있음 | 1.5일 |
 | **M2. 핵심 도구** | 브러시, 지우개, 채우기, 스포이트, 직선/사각형/타원, 색(기본/보조, 팔레트, 색 편집), 두께, 실행 취소/다시 실행, 단축키 | P0 항목 전부 동작 | 2일 |
 | **M3. 그림판다운 경험** | `ImageProc` 뼈대(`ImageView`, Geometry), 선택/이동/클립보드, 자르기, 회전/반전/크기 조정(엔진 사용), 텍스트, 추가 도형, 줌/스크롤, 상태 표시줄(픽셀 값 포함), 캔버스 크기 조절 | P1 항목 대부분 동작, Geometry 자체 검증 통과 | 2.5일 |
-| **M4-a. 비전 핵심** | Grayscale, 밝기/대비(LUT), 이진화(수동 + Otsu), 3×3 컨볼루션(Blur/Gaussian/Sharpen), ROI 적용, 실행 취소 연동, 처리 시간 표시 | 3.2절 "필수" 항목 동작, 자체 검증 통과 | 1.5일 |
-| **M4-b. 비전 분석·UI** | 히스토그램 대화 상자(그래프, 통계, CSV, Otsu 임계선), 미리보기 대화 상자, (확장) Sobel/Laplacian, 사용자 정의 커널, 전/후 비교 | 3.4절 시연 시나리오가 끝까지 동작 | 1.5일 |
-| **M5. 다듬기** | 고DPI, 큰 이미지(4000×4000) 성능 측정과 최적화, 예외 상황, 경고 0개, 아이콘 | 체크리스트(6장) 통과, README용 처리 시간 표 확보 | 1일 |
+| **M4-a. 비전 핵심** | `FilterBase`/`FilterRegistry`, Grayscale, 밝기/대비(LUT), 이진화(수동 + Otsu), 3×3 컨볼루션(Blur/Gaussian/Sharpen), ROI 적용, 실행 취소 연동, 처리 시간 표시 | 3.2절 "필수" 필터 동작, 메뉴가 등록부에서 필터를 생성, 자체 검증 통과 | 2일 |
+| **M4-b. 비전 분석·레시피** | 히스토그램 대화 상자(그래프, 통계, CSV, Otsu 임계선), 미리보기 대화 상자, `RecipeParser`/`Pipeline`/`CPipelineDlg`(레시피 저장/불러오기), `Logger`, (확장) Sobel/Laplacian, 사용자 정의 커널, 전/후 비교 | 3.4절 시연 시나리오 1~9 동작, 로그 기록 확인 | 2일 |
+| **M5. 성능·다듬기** | `ParallelExecutor` 멀티스레드 + 벤치마크 메뉴, 성능 측정과 최적화, 고DPI, 큰 이미지(4000×4000), 예외 상황, 경고 0개, 아이콘, (P2) 명령줄 일괄 처리 | 체크리스트(6장) 통과, 단일/멀티 결과 동일, README용 성능 표 확보 | 1.5일 |
 | **M6. 제출** | README 작성, 스크린샷/GIF, 깨끗한 PC 실행 확인, `ai_sessions/` 정리, 공개 저장소로 푸시 | 제출 체크리스트(8장) 통과 | 0.5일 |
 
-**범위 조정 원칙:** 일정이 밀리면 P2를 먼저 빼고, 그다음 P1 중 덜 중요한 것(기울이기, 자유형 선택, 다각형)을 뺀다. 비전 기능은 "확장" 항목(Sobel, 사용자 정의 커널, 전/후 비교)부터 뺀다. **P0과 3.2절 "필수" 항목은 줄이지 않는다.**
+**범위 조정 원칙:** 일정이 밀리면 P2를 먼저 빼고, 그다음 P1 중 덜 중요한 것(기울이기, 자유형 선택, 다각형)을 뺀다. 비전 기능은 P2(명령줄 일괄 처리, 라인 프로파일) → "확장" 항목(Sobel, 사용자 정의 커널, 전/후 비교, 멀티스레드, 로그) 순서로 뺀다. **P0과 3.2절 "필수" 항목은 줄이지 않는다.**
 
 ---
 
@@ -327,20 +409,33 @@ MyPaint/
 - [ ] Geometry: 반전 2회 = 원본, 90° 회전 4회 = 원본, 배율 1.0 리사이즈 = 원본, 크롭 결과 크기와 내용 일치
 - [ ] ROI: ROI 바깥 픽셀은 바뀌지 않음
 - [ ] 1×1, 1×N, 홀수 크기 이미지에서 비정상 종료 없음
+- [ ] 레시피: 파싱 → 문자열로 되돌리기 → 다시 파싱한 결과가 같음. 대소문자, 공백 차이는 같은 레시피로 처리
+- [ ] 레시피 오류: 모르는 이름, 파라미터 개수/범위 오류에서 오류 위치를 알려 주고 이미지는 그대로
+- [ ] 파이프라인 결과 = 같은 필터를 하나씩 순서대로 적용한 결과
+- [ ] 멀티스레드: 스레드 수 1, 2, 3, 8, 그리고 행 수보다 많은 스레드에서 결과가 단일 스레드와 픽셀 단위로 같음 (홀수 높이, ROI 포함)
+- [ ] 멀티스레드 히스토그램 = 단일 스레드 히스토그램
+
+### 6.2.1 로그 확인 (수동)
+- [ ] 연산, 파이프라인, 열기/저장 성공과 실패가 한 줄씩 기록됨
+- [ ] 로그 폴더가 읽기 전용이면 `%LOCALAPPDATA%\MyPaint\logs`로 바꿔 쓰고, 그마저 실패해도 프로그램은 정상 동작
 
 ### 6.3 성능 목표 (Release, 1920×1080 기준. M5에서 측정 후 README에 표로 기록)
-| 연산 | 목표 |
-|---|---|
-| Grayscale, 밝기/대비, 이진화 | 10 ms 이하 |
-| 3×3 컨볼루션 | 30 ms 이하 |
-| 히스토그램 계산 | 5 ms 이하 |
+| 연산 | 목표 (단일 스레드) | 멀티스레드 |
+|---|---|---|
+| Grayscale, 밝기/대비, 이진화 | 10 ms 이하 | 측정해 기록 (효과가 작을 수 있음) |
+| 3×3 컨볼루션 | 30 ms 이하 | 단일 대비 개선 비율 기록 |
+| 히스토그램 계산 | 5 ms 이하 | 측정해 기록 |
+| 파이프라인 `grayscale,gaussian,threshold:otsu` | 40 ms 이하 | 단일 대비 개선 비율 기록 |
+
+> 측정 조건(CPU, 스레드 수, 반복 횟수, 평균/최소)을 README에 함께 적는다. 결과가 기대와 다르면(예: 픽셀 연산은 빨라지지 않음) 그 이유를 분석해 적는다.
 
 ### 6.4 코드 품질
 - [ ] Level 4 경고 0개 (Debug/Release 모두)
 - [ ] GDI 객체 누수 없음 (작업 관리자의 GDI 개체 수 확인, `CGdiObject` RAII와 `SelectObject` 원복)
 - [ ] Debug 빌드 종료 시 MFC 메모리 누수 보고 없음
 - [ ] 클래스마다 한 가지 책임, 대화 상자 클래스에 그리기 로직이 몰리지 않음
-- [ ] `ImageProc` 폴더 코드에 MFC/GDI 타입(`CDC`, `CBitmap`, `CString` 등)이 없음
+- [ ] `ImageProc` 폴더 코드에 MFC/GDI 타입(`CDC`, `CBitmap`, `CString` 등)과 파일/로그 의존이 없음
+- [ ] 새 필터를 추가할 때 필터 클래스와 등록 한 줄 외에 다른 파일을 고치지 않음 (OCP 확인)
 
 ---
 
@@ -359,6 +454,11 @@ MyPaint/
 | 정수 오버플로, 음수 처리 누락 | Sharpen/Sobel 결과 깨짐 | `int`로 누적한 뒤 마지막에만 clamp, 자체 검증에 극단값 포함 |
 | 큰 이미지에서 미리보기가 느림 | 슬라이더 조작이 끊김 | 미리보기는 축소본에 적용, 확정할 때만 원본 처리 |
 | 크롭/반전을 "나만의 아이디어"로 오해받음 | 요구사항 이해 부족으로 평가 | 기본 기능으로 분류하고 README에서 구분해 설명 (3.1절) |
+| 행 분할 경계 오류, 경쟁 조건 | 멀티스레드 결과가 단일과 달라짐 | 출력 행이 겹치지 않게 분할, 입력은 읽기 전용, 히스토그램은 지역 집계 후 합산, 단일/멀티 비교 검증 |
+| 작은 이미지에서 멀티스레드가 더 느림 | 체감 성능 저하 | 픽셀 수 기준 이하는 단일 스레드 |
+| 처리 중 UI 멈춤 | 큰 이미지에서 응답 없음 | 대부분 수십 ms라 동기 처리. 1초가 넘는 경우(큰 이미지 파이프라인)만 대기 커서 표시. 작업 스레드와 취소는 P2 |
+| 로그 쓰기 실패 | 프로그램 오류로 번짐 | 모든 로그 예외를 `Logger` 안에서 처리, 위치 대체 |
+| 나만의 기능이 그림판 본체보다 커짐 | 기본 기능 완성도 부족 | 5장 범위 조정 원칙대로 확장/P2부터 제외 |
 
 ---
 
@@ -373,15 +473,19 @@ MyPaint/
   - [ ] **나만의 아이디어(머신비전 이미지 처리·분석 모드)**
     - [ ] 동기: 지원 직무와의 연결, 외부 라이브러리 없이 직접 구현한 이유
     - [ ] 기능별 사용법과 **수식/알고리즘**(BT.601 가중치, LUT, Otsu, 커널 값, 경계 처리, Bilinear 역매핑)
-    - [ ] 설계: `ImageProc` 엔진 분리, `IImageFilter`, 실행 취소 연동
-    - [ ] 처리 시간 측정 표 (6.3절)
-    - [ ] 한계와 개선 방향 (예: 다채널 16bit 미지원, SIMD/병렬화 여지)
+    - [ ] 설계: `ImageProc` 엔진 분리, `FilterBase` 상속 구조와 `FilterRegistry`(OCP, 새 필터 추가 예시), 실행 취소 연동
+    - [ ] 파이프라인 레시피 문법과 예시, `.recipe` 파일 형식
+    - [ ] 로그 형식과 위치
+    - [ ] 멀티스레드 분할 방식(행 묶음을 고른 이유)과 단일/멀티 성능 비교 표 (6.3절)
+    - [ ] 한계와 개선 방향 (예: 16bit 이미지 미지원, SIMD 적용 여지, 큰 커널에서는 타일 분할 검토)
   - [ ] 스크린샷 또는 GIF
   - [ ] 구조 설명(4장 요약)
 - [ ] `.gitignore` 확인: `.vs/`, `x64/`, `obj/`, `*.user`, 리소스 임시 파일(`RC*`)이 커밋되지 않음
 - [ ] 저장소를 **공개(Public)**로 설정
 - [ ] **AI 대화 기록**
-  - [ ] 작업을 모두 마친 **마지막 상태**에서 `%USERPROFILE%\.claude\projects\C--Dev-CandidatePackage\` 폴더를 통째로 `ai_sessions/`에 복사
+  - [ ] 작업을 모두 마친 **마지막 상태**에서 `%USERPROFILE%\.claude\projects\` 아래 과제 폴더 이름의 폴더를 **모두** 통째로 `ai_sessions/`에 복사
+    - `C--Dev-CandidatePackage` (상위 폴더에서 시작한 세션)
+    - `C--Dev-CandidatePackage-CandidatePackage` (저장소 폴더에서 시작한 세션, 있으면)
   - [ ] 내보낸 파일은 편집하지 않음
   - [ ] 과제 전용 세션만 쓰고 개인/회사 정보를 섞지 않음
   - [ ] 과제 기간이 30일을 넘을 수 있으면 `.claude\settings.json`의 `cleanupPeriodDays`를 미리 늘림
