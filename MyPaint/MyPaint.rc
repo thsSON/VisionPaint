@@ -103,6 +103,13 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "전체 선택(&A)	Ctrl+A",                  ID_EDIT_SELECT_ALL
     END
+    POPUP "보기(&V)"
+    BEGIN
+        MENUITEM "확대(&I)\tCtrl++",                       ID_VIEW_ZOOM_IN
+        MENUITEM "축소(&O)\tCtrl+-",                       ID_VIEW_ZOOM_OUT
+        MENUITEM "실제 크기(&A)\tCtrl+0",                  ID_VIEW_ZOOM_100
+        MENUITEM "창에 맞추기(&F)\tCtrl+9",                ID_VIEW_ZOOM_FIT
+    END
     POPUP "이미지(&I)"
     BEGIN
         MENUITEM "선택 영역으로 자르기(&C)	Ctrl+Shift+X", ID_IMAGE_CROP
@@ -139,6 +146,13 @@ BEGIN
     VK_DELETE,      ID_EDIT_CLEAR,          VIRTKEY, NOINVERT
     "A",            ID_EDIT_SELECT_ALL,     VIRTKEY, CONTROL, NOINVERT
     "X",            ID_IMAGE_CROP,          VIRTKEY, SHIFT, CONTROL, NOINVERT
+    VK_ADD,         ID_VIEW_ZOOM_IN,        VIRTKEY, CONTROL, NOINVERT
+    VK_OEM_PLUS,    ID_VIEW_ZOOM_IN,        VIRTKEY, CONTROL, NOINVERT
+    VK_SUBTRACT,    ID_VIEW_ZOOM_OUT,       VIRTKEY, CONTROL, NOINVERT
+    VK_OEM_MINUS,   ID_VIEW_ZOOM_OUT,       VIRTKEY, CONTROL, NOINVERT
+    "0",            ID_VIEW_ZOOM_100,       VIRTKEY, CONTROL, NOINVERT
+    VK_NUMPAD0,     ID_VIEW_ZOOM_100,       VIRTKEY, CONTROL, NOINVERT
+    "9",            ID_VIEW_ZOOM_FIT,       VIRTKEY, CONTROL, NOINVERT
 END
 
 VS_VERSION_INFO VERSIONINFO

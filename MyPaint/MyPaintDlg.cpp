@@ -22,7 +22,9 @@ namespace
     enum StatusPart
     {
         kStatusCursor,
+        kStatusPixel,
         kStatusCanvasSize,
+        kStatusZoom,
         kStatusMessage,
         kStatusPartCount,
     };
@@ -44,6 +46,10 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_COMMAND(ID_IMAGE_TRANSPARENT_BACKGROUND, &CMyPaintDlg::OnImageTransparentBackground)
     ON_COMMAND(ID_IMAGE_RESIZE, &CMyPaintDlg::OnImageResize)
     ON_COMMAND(ID_IMAGE_CROP, &CMyPaintDlg::OnImageCrop)
+    ON_COMMAND(ID_VIEW_ZOOM_IN, &CMyPaintDlg::OnViewZoomIn)
+    ON_COMMAND(ID_VIEW_ZOOM_OUT, &CMyPaintDlg::OnViewZoomOut)
+    ON_COMMAND(ID_VIEW_ZOOM_100, &CMyPaintDlg::OnViewZoom100)
+    ON_COMMAND(ID_VIEW_ZOOM_FIT, &CMyPaintDlg::OnViewZoomFit)
     ON_COMMAND(ID_EDIT_CUT, &CMyPaintDlg::OnEditCut)
     ON_COMMAND(ID_EDIT_COPY, &CMyPaintDlg::OnEditCopy)
     ON_COMMAND(ID_EDIT_PASTE, &CMyPaintDlg::OnEditPaste)
@@ -94,10 +100,22 @@ BOOL CMyPaintDlg::OnInitDialog()
     m_canvas.onCursorMoved = [this](bool inside, CPoint pt) { UpdateCursorStatus(inside, pt); };
     m_canvas.onCanvasChanged = [this]() { OnCanvasEdited(); };
     m_canvas.onColorPicked = [this]() { OnColorPicked(); };
+    m_canvas.onZoomChanged = [this]() { UpdateZoomStatus(); };
+    m_canvas.onCanvasResizing = [this](CSize size) {
+        CString text;
+        if (size.cx > 0)
+            text.Format(L"캔버스 크기: %d × %dpx", size.cx, size.cy);
+        ShowStatusMessage(text);
+    };
+    m_canvas.onCanvasResizeRequested = [this](CSize size) { ResizeCanvasTo(size); };
 
     SelectTool(ToolId::Pencil);
 
+    SetInitialWindowPlacement();
+    RecalcLayout();
+
     // 명령줄로 받은 파일을 연다. (탐색기에서 exe에 그림을 끌어다 놓는 경우 등)
+    // 창 크기가 정해진 뒤에 열어야 큰 그림을 창에 맞춰 보여 줄 수 있다.
     if (__argc > 1)
     {
         CString error;
@@ -107,17 +125,27 @@ BOOL CMyPaintDlg::OnInitDialog()
             ShowError(error);
     }
 
-    SetInitialWindowPlacement();
-    RecalcLayout();
     UpdateTitle();
     UpdateCanvasSizeStatus();
+    UpdateZoomStatus();
 
     return TRUE;
 }
 
 BOOL CMyPaintDlg::PreTranslateMessage(MSG* pMsg)
 {
-    // 그리는 중 Esc: 지금 획을 취소한다.
+    // 휠은 포커스가 있는 창으로 가므로, 커서가 캔버스 위에 있으면 캔버스로 보낸다. (스크롤, Ctrl+휠 줌)
+    if ((pMsg->message == WM_MOUSEWHEEL || pMsg->message == WM_MOUSEHWHEEL) && pMsg->hwnd != m_canvas.GetSafeHwnd())
+    {
+        CRect canvasRect;
+        m_canvas.GetWindowRect(&canvasRect);
+        if (canvasRect.PtInRect(CPoint(GET_X_LPARAM(pMsg->lParam), GET_Y_LPARAM(pMsg->lParam))))
+        {
+            m_canvas.SendMessage(pMsg->message, pMsg->wParam, pMsg->lParam);
+            return TRUE;
+        }
+    }
+
     // Esc: 그리는 중이면 지금 획을 취소하고, 선택 영역이 있으면 내려놓고 선택을 해제한다.
     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE)
     {
@@ -169,7 +197,7 @@ void CMyPaintDlg::RecalcLayout()
     // 상태 표시줄은 WM_SIZE를 받으면 스스로 부모 창 아래쪽에 붙는다.
     m_statusBar.SendMessage(WM_SIZE);
 
-    int parts[kStatusPartCount] = { Scale(160), Scale(160 + 140), -1 };
+    int parts[kStatusPartCount] = { Scale(130), Scale(130 + 210), Scale(130 + 210 + 130), Scale(130 + 210 + 130 + 70), -1 };
     m_statusBar.SetParts(kStatusPartCount, parts);
 
     CRect client;
@@ -431,7 +459,7 @@ void CMyPaintDlg::OnEditPaste()
     }
 
     SelectTool(ToolId::Select);
-    m_canvas.PasteFloating(std::move(image), CPoint(0, 0));
+    m_canvas.PasteFloating(std::move(image), m_canvas.VisibleCanvasTopLeft()); // 보이는 영역 왼쪽 위
 }
 
 void CMyPaintDlg::OnImageRotateRight()
@@ -626,7 +654,7 @@ bool CMyPaintDlg::ConfirmDiscardChanges()
 
 void CMyPaintDlg::OnDocumentReplaced()
 {
-    m_canvas.OnDocumentReset();
+    m_canvas.ResetView(); // 새 문서: 창보다 크면 창에 맞추고, 아니면 100%
     RefreshDocumentView();
     UpdateCanvasSizeStatus();
 }
@@ -644,10 +672,65 @@ void CMyPaintDlg::UpdateTitle()
 
 void CMyPaintDlg::UpdateCursorStatus(bool inside, CPoint canvasPt)
 {
-    CString text;
+    CString position;
+    CString value;
     if (inside)
-        text.Format(L"%d, %dpx", canvasPt.x, canvasPt.y);
-    m_statusBar.SetText(text, kStatusCursor, 0);
+    {
+        position.Format(L"%d, %dpx", canvasPt.x, canvasPt.y);
+
+        // 픽셀 값: 캔버스에 저장된 값 그대로 (배경과 합성하지 않음). 투명도가 있으면 알파도 보인다.
+        const uint32_t p = m_document.Canvas().PixelAt(canvasPt.x, canvasPt.y);
+        const unsigned alpha = 255 - (p >> 24);
+        if (alpha == 0)
+            value = L"투명";
+        else if (alpha == 255)
+            value.Format(L"R %u  G %u  B %u", (p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF);
+        else
+            value.Format(L"R %u  G %u  B %u  A %u", (p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF, alpha);
+    }
+    m_statusBar.SetText(position, kStatusCursor, 0);
+    m_statusBar.SetText(value, kStatusPixel, 0);
+}
+
+void CMyPaintDlg::UpdateZoomStatus()
+{
+    CString text;
+    text.Format(L"%.0f%%", m_canvas.Zoom() * 100.0);
+    m_statusBar.SetText(text, kStatusZoom, 0);
+}
+
+void CMyPaintDlg::ResizeCanvasTo(CSize size)
+{
+    if (static_cast<long long>(size.cx) * size.cy > CDib::kMaxPixels)
+    {
+        ShowError(L"캔버스가 너무 큽니다.");
+        return;
+    }
+    m_canvas.CommitSelection(); // 선택 영역이 있으면 선택 영역에 적용되므로 먼저 내려놓는다
+    // 늘어난 부분은 투명(= 배경이 보임)으로 채운다.
+    RunCanvasOperation(L"캔버스 크기 변경", [size](const ImageProc::ImageView& src) {
+        return ImageProc::ResizeCanvas(src, size.cx, size.cy, ImageProc::kTransparentPixel);
+    });
+}
+
+void CMyPaintDlg::OnViewZoomIn()
+{
+    m_canvas.ZoomIn();
+}
+
+void CMyPaintDlg::OnViewZoomOut()
+{
+    m_canvas.ZoomOut();
+}
+
+void CMyPaintDlg::OnViewZoom100()
+{
+    m_canvas.ZoomTo(1.0);
+}
+
+void CMyPaintDlg::OnViewZoomFit()
+{
+    m_canvas.ZoomToFit();
 }
 
 void CMyPaintDlg::UpdateCanvasSizeStatus()

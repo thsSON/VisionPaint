@@ -41,6 +41,10 @@ protected:
     afx_msg void OnImageTransparentBackground();
     afx_msg void OnImageResize();
     afx_msg void OnImageCrop();
+    afx_msg void OnViewZoomIn();
+    afx_msg void OnViewZoomOut();
+    afx_msg void OnViewZoom100();
+    afx_msg void OnViewZoomFit();
     afx_msg void OnEditCut();
     afx_msg void OnEditCopy();
     afx_msg void OnEditPaste();
@@ -76,6 +80,8 @@ private:
     void UpdateTitle();
     void UpdateCursorStatus(bool inside, CPoint canvasPt);
     void UpdateCanvasSizeStatus();
+    void UpdateZoomStatus();
+    void ResizeCanvasTo(CSize size);
 
     // 저장하지 않은 변경이 있으면 저장 여부를 묻는다. 계속 진행해도 되면 true.
     bool ConfirmDiscardChanges();
