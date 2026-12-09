@@ -8,7 +8,9 @@
 #include "Infra/Logger.h"
 #include "Vision/FilterDlg.h"
 #include "Vision/FilterSession.h"
+#include "Vision/BenchmarkDlg.h"
 #include "Vision/PipelineDlg.h"
+#include "Vision/VisionSettings.h"
 #include "UI/ResizeDlg.h"
 #include "Utils/Clipboard.h"
 #include "Utils/ImageIO.h"
@@ -71,6 +73,8 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_COMMAND(ID_VISION_PIPELINE, &CMyPaintDlg::OnVisionPipeline)
     ON_COMMAND(ID_VISION_HISTOGRAM, &CMyPaintDlg::OnVisionHistogram)
     ON_COMMAND(ID_VISION_OPEN_LOG_FOLDER, &CMyPaintDlg::OnVisionOpenLogFolder)
+    ON_COMMAND(ID_VISION_MULTITHREAD, &CMyPaintDlg::OnVisionMultithread)
+    ON_COMMAND(ID_VISION_BENCHMARK, &CMyPaintDlg::OnVisionBenchmark)
 END_MESSAGE_MAP()
 
 CMyPaintDlg::CMyPaintDlg(CWnd* pParent) : CDialog(IDD_MYPAINT_DIALOG, pParent)
@@ -263,6 +267,8 @@ void CMyPaintDlg::OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu)
     pPopupMenu->EnableMenuItem(ID_EDIT_CLEAR, selectionState);
     pPopupMenu->EnableMenuItem(ID_IMAGE_CROP, selectionState);
     pPopupMenu->EnableMenuItem(ID_EDIT_PASTE, MF_BYCOMMAND | (Clipboard::HasImage() ? MF_ENABLED : MF_GRAYED));
+    pPopupMenu->CheckMenuItem(ID_VISION_MULTITHREAD,
+                              MF_BYCOMMAND | (VisionSettings::Multithreading() ? MF_CHECKED : MF_UNCHECKED));
     pPopupMenu->CheckMenuItem(ID_IMAGE_TRANSPARENT_BACKGROUND,
                               MF_BYCOMMAND | (m_document.Background().transparent ? MF_CHECKED : MF_UNCHECKED));
 }
@@ -804,6 +810,11 @@ void CMyPaintDlg::BuildVisionMenu()
     vision.AppendMenu(MF_STRING, ID_VISION_PIPELINE, L"파이프라인(&P)...\tCtrl+Shift+P");
     vision.AppendMenu(MF_STRING, ID_VISION_HISTOGRAM, L"히스토그램(&H)\tCtrl+H");
     vision.AppendMenu(MF_SEPARATOR);
+    CString multithread;
+    multithread.Format(L"멀티스레드 사용 (%d 스레드)(&M)", ImageProc::HardwareThreadCount());
+    vision.AppendMenu(MF_STRING, ID_VISION_MULTITHREAD, multithread);
+    vision.AppendMenu(MF_STRING, ID_VISION_BENCHMARK, L"벤치마크 (단일/멀티 스레드)(&B)...");
+    vision.AppendMenu(MF_SEPARATOR);
     vision.AppendMenu(MF_STRING, ID_VISION_OPEN_LOG_FOLDER, L"로그 폴더 열기(&L)");
     menuBar->AppendMenu(MF_POPUP, reinterpret_cast<UINT_PTR>(vision.Detach()), L"비전(&R)");
     DrawMenuBar();
@@ -862,12 +873,13 @@ void CMyPaintDlg::OnVisionFilter(UINT id)
     // 확정할 때는 미리보기 여부와 관계없이 지금 파라미터로 한 번 더 계산한다. (상태 표시줄의 시간 = 실제 적용 시간)
     ImageProc::FilterBase& f = *filter;
     const CString recipe = CString(CA2W(ImageProc::StepToRecipe(f).c_str(), CP_UTF8));
+    const int threads = VisionSettings::Threads();
     double ms = 0;
     try
     {
         CWaitCursor wait;
-        ms = session.Apply([&f](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
-                                const ImageProc::Rect& roi) { ImageProc::ApplyFilter(f, src, dst, roi); });
+        ms = session.Apply([&f, threads](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
+                                         const ImageProc::Rect& roi) { ImageProc::ApplyFilter(f, src, dst, roi, threads); });
     }
     catch (const std::bad_alloc&)
     {
@@ -883,8 +895,8 @@ void CMyPaintDlg::OnVisionFilter(UINT id)
     CString time;
     time.Format(L"%.1f ms", ms);
     Logger::Write(Logger::Level::Info, L"Filter",
-                  { autoInfo.IsEmpty() ? recipe : recipe + L"(" + autoInfo + L")", session.LogTarget(), L"1 thread",
-                    time, L"OK" });
+                  { autoInfo.IsEmpty() ? recipe : recipe + L"(" + autoInfo + L")", session.LogTarget(),
+                    VisionSettings::ThreadsText(session.TargetSize()), time, L"OK" });
 
     CString message;
     message.Format(L"%s (%s): %s", info.displayName.c_str(), session.TargetText().GetString(), time.GetString());
@@ -916,12 +928,13 @@ void CMyPaintDlg::OnVisionPipeline()
 
     ImageProc::Pipeline& pipeline = dialog.Pipeline();
     std::vector<ImageProc::Pipeline::StepResult> results;
+    const int threads = VisionSettings::Threads();
     double ms = 0;
     try
     {
         CWaitCursor wait;
         ms = session.Apply([&](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
-                               const ImageProc::Rect& roi) { results = pipeline.Run(src, dst, roi); });
+                               const ImageProc::Rect& roi) { results = pipeline.Run(src, dst, roi, threads); });
     }
     catch (const std::bad_alloc&)
     {
@@ -938,8 +951,8 @@ void CMyPaintDlg::OnVisionPipeline()
     CString time;
     time.Format(L"%.1f ms", ms);
     Logger::Write(Logger::Level::Info, L"Pipeline",
-                  { CString(CA2W(pipeline.Describe(results).c_str(), CP_UTF8)), session.LogTarget(), L"1 thread", time,
-                    L"OK" });
+                  { CString(CA2W(pipeline.Describe(results).c_str(), CP_UTF8)), session.LogTarget(),
+                    VisionSettings::ThreadsText(session.TargetSize()), time, L"OK" });
 
     CString message;
     message.Format(L"파이프라인 %zu단계 (%s): %s", pipeline.Steps().size(), session.TargetText().GetString(),
@@ -979,6 +992,52 @@ void CMyPaintDlg::OnVisionHistogram()
         });
     }
     m_histogramDlg.ShowAndUpdate();
+}
+
+void CMyPaintDlg::OnVisionMultithread()
+{
+    VisionSettings::SetMultithreading(!VisionSettings::Multithreading());
+    CString message;
+    if (VisionSettings::Multithreading())
+        message.Format(L"멀티스레드 처리: 켜짐 (%d 스레드)", ImageProc::HardwareThreadCount());
+    else
+        message = L"멀티스레드 처리: 꺼짐 (단일 스레드)";
+    ShowStatusMessage(message);
+}
+
+void CMyPaintDlg::OnVisionBenchmark()
+{
+    if (m_canvas.IsStroking() || !m_document.Canvas().IsValid())
+        return;
+    if (m_canvas.CommitText())
+        OnCanvasEdited();
+
+    // 캔버스를 바꾸지 않도록 사본으로 잰다. 선택 영역이 있으면 그 부분.
+    ImageProc::Image image;
+    CString target;
+    try
+    {
+        CSelection& selection = m_canvas.Selection();
+        if (selection.IsActive())
+        {
+            image = selection.Content(m_document);
+            target.Format(L"%d × %dpx, 선택 영역", image.Width(), image.Height());
+        }
+        else
+        {
+            image = ImageProc::Image::CopyOf(m_document.Canvas().View());
+            target.Format(L"%d × %dpx", image.Width(), image.Height());
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        ShowError(L"벤치마크: 메모리가 부족합니다.");
+        return;
+    }
+    if (!image.IsValid())
+        return;
+    CBenchmarkDlg dialog(std::move(image), target, this);
+    dialog.DoModal();
 }
 
 void CMyPaintDlg::OnVisionOpenLogFolder()

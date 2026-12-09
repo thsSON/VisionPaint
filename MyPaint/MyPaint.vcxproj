@@ -122,10 +122,13 @@
     <ClInclude Include="ImageProc\PointFilters.h" />
     <ClInclude Include="ImageProc\Convolution.h" />
     <ClInclude Include="ImageProc\Pipeline.h" />
+    <ClInclude Include="ImageProc\Parallel.h" />
     <ClInclude Include="Vision\FilterDlg.h" />
     <ClInclude Include="Vision\FilterSession.h" />
     <ClInclude Include="Vision\HistogramDlg.h" />
     <ClInclude Include="Vision\PipelineDlg.h" />
+    <ClInclude Include="Vision\BenchmarkDlg.h" />
+    <ClInclude Include="Vision\VisionSettings.h" />
     <ClInclude Include="Infra\Logger.h" />
     <ClInclude Include="UI\ResizeDlg.h" />
     <ClInclude Include="MyPaintDlg.h" />
@@ -181,10 +184,14 @@
     <ClCompile Include="ImageProc\Pipeline.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="ImageProc\Parallel.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Vision\FilterDlg.cpp" />
     <ClCompile Include="Vision\FilterSession.cpp" />
     <ClCompile Include="Vision\HistogramDlg.cpp" />
     <ClCompile Include="Vision\PipelineDlg.cpp" />
+    <ClCompile Include="Vision\BenchmarkDlg.cpp" />
     <ClCompile Include="Infra\Logger.cpp" />
     <ClCompile Include="UI\ResizeDlg.cpp" />
     <ClCompile Include="MyPaintDlg.cpp" />

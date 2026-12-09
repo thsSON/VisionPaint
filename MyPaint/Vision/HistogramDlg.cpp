@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Vision/HistogramDlg.h"
 #include "Infra/Logger.h"
+#include "Vision/VisionSettings.h"
 #include "Resource.h"
 
 #include <cmath>
@@ -373,7 +374,7 @@ void CHistogramDlg::Recompute()
     }
     else
     {
-        m_histogram = ImageProc::ComputeHistogram(view, roi);
+        m_histogram = ImageProc::ComputeHistogram(view, roi, VisionSettings::Threads());
     }
     m_otsu = m_histogram.count > 0 ? ImageProc::OtsuThreshold(m_histogram.gray) : -1;
     m_target = target;

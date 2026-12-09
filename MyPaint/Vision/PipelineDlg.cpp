@@ -3,6 +3,7 @@
 #include "ImageProc/FilterRegistry.h"
 #include "Vision/FilterDlg.h"
 #include "Vision/FilterSession.h"
+#include "Vision/VisionSettings.h"
 #include "Resource.h"
 
 #ifdef _DEBUG
@@ -197,8 +198,11 @@ void CPipelineDlg::RunPreview()
     double total = 0;
     try
     {
-        total = m_session.Apply([this](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
-                                       const ImageProc::Rect& roi) { m_results = m_pipeline.Run(src, dst, roi); });
+        const int threads = VisionSettings::Threads();
+        total = m_session.Apply([this, threads](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
+                                                const ImageProc::Rect& roi) {
+            m_results = m_pipeline.Run(src, dst, roi, threads);
+        });
     }
     catch (const std::bad_alloc&)
     {

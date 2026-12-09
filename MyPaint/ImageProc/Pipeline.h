@@ -42,7 +42,8 @@ namespace ImageProc
         // src → dst. src와 dst는 같은 크기의 다른 메모리이고, dst의 roi만 쓴다.
         // 단계 사이에는 임시 버퍼 두 개를 번갈아 쓴다(ping-pong). roi 바깥은 모든 단계에서 원본이다.
         // 결과는 같은 필터를 하나씩 roi에 적용한 것과 같다. 메모리가 부족하면 std::bad_alloc.
-        std::vector<StepResult> Run(const ImageView& src, const ImageView& dst, const Rect& roi);
+        // threads: 단계마다 ApplyFilter에 넘기는 스레드 수
+        std::vector<StepResult> Run(const ImageView& src, const ImageView& dst, const Rect& roi, int threads = 1);
 
     private:
         std::vector<std::unique_ptr<FilterBase>> m_steps;

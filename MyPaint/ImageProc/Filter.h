@@ -58,11 +58,16 @@ namespace ImageProc
         // 결과 픽셀 하나를 만들 때 읽는 이웃 범위 (3×3이면 1). 행 분할과 ROI 주변 복사에 쓴다.
         virtual int Margin() const { return 0; }
 
+        // 이미지 전체를 보는 계산 (Otsu 등). ThreadCount()만큼 나눠 계산해도 된다.
         virtual void Prepare(const ImageView& src, const Rect& roi);
         // src를 읽어 dst의 roi 안 [rowBegin, rowEnd) 행을 모두 쓴다. src와 dst는 같은 크기의 다른 메모리.
         // roi 밖의 dst는 건드리지 않는다. 완전히 투명한 픽셀은 색을 바꾸지 않는다(이웃을 섞는 필터 제외).
         virtual void ApplyRows(const ImageView& src, const ImageView& dst, const Rect& roi,
                                int rowBegin, int rowEnd) const = 0;
+
+        // ApplyFilter가 정한다. Prepare에서 히스토그램 등을 병렬로 셀 때 쓴다.
+        void SetThreadCount(int threads) { m_threads = threads < 1 ? 1 : threads; }
+        int ThreadCount() const { return m_threads; }
 
     protected:
         // 파생 클래스의 생성자에서 부른다. 등록 순서가 파라미터 번호다.
@@ -71,6 +76,7 @@ namespace ImageProc
     private:
         std::vector<ParamSpec> m_specs;
         std::vector<int> m_values;
+        int m_threads = 1;
     };
 
     // roi를 이미지 안으로 자른다.
@@ -78,8 +84,9 @@ namespace ImageProc
     // view의 rect 부분을 가리키는 view (복사하지 않음). rect는 view 안이어야 한다.
     ImageView SubView(const ImageView& view, const Rect& rect);
 
-    // 필터를 한 번 적용한다: Prepare + roi의 모든 행. (단일 스레드. 병렬 실행은 M5)
-    void ApplyFilter(FilterBase& filter, const ImageView& src, const ImageView& dst, const Rect& roi);
+    // 필터를 한 번 적용한다: Prepare + roi의 모든 행.
+    // threads > 1이면 roi의 행을 묶음으로 나눠 병렬 처리한다 (작은 roi는 단일). 결과는 스레드 수와 관계없이 같다.
+    void ApplyFilter(FilterBase& filter, const ImageView& src, const ImageView& dst, const Rect& roi, int threads = 1);
 
     // BT.601 휘도. 고정소수점 (77R + 150G + 29B + 128) >> 8. 가중치 합이 256이라 흰색은 255가 된다.
     inline uint8_t Luma(uint32_t pixel)

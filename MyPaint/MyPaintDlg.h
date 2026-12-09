@@ -62,6 +62,8 @@ protected:
     afx_msg void OnVisionPipeline();
     afx_msg void OnVisionHistogram();
     afx_msg void OnVisionOpenLogFolder();
+    afx_msg void OnVisionMultithread();
+    afx_msg void OnVisionBenchmark();
 
     DECLARE_MESSAGE_MAP()
 

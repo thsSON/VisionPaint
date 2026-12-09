@@ -3,7 +3,11 @@
 #include "ImageProc/FilterRegistry.h"
 #include "ImageProc/Geometry.h"
 #include "ImageProc/Histogram.h"
+#include "ImageProc/Parallel.h"
 #include "ImageProc/Pipeline.h"
+
+#include <mutex>
+#include <stdexcept>
 
 #include <cmath>
 #include "ImageProc/PointFilters.h"
@@ -384,6 +388,165 @@ namespace ImageProc
             check.Expect(ComputeStats(Bins{}).count == 0, "Histogram stats empty");
         }
 
+        bool SameHistogram(const Histogram& a, const Histogram& b)
+        {
+            return a.count == b.count && a.gray == b.gray && a.red == b.red && a.green == b.green && a.blue == b.blue;
+        }
+
+        void TestParallel(Checker& check)
+        {
+            // 행 분할: 모든 행을 정확히 한 번, 묶음 번호는 0..묶음 수-1 (스레드 > 행 수 포함)
+            for (int threads : { 1, 2, 3, 8, 64 })
+            {
+                for (int rows : { 1, 5, 7, 100 })
+                {
+                    std::vector<int> visits(static_cast<size_t>(rows), 0);
+                    std::vector<int> bands(static_cast<size_t>(rows), -1);
+                    std::mutex mutex;
+                    ParallelRows(10, 10 + rows, threads, [&](int band, int b, int e) {
+                        std::lock_guard<std::mutex> lock(mutex);
+                        for (int y = b; y < e; ++y)
+                        {
+                            ++visits[static_cast<size_t>(y - 10)];
+                            bands[static_cast<size_t>(y - 10)] = band;
+                        }
+                    });
+                    bool ok = true;
+                    for (size_t i = 0; i < visits.size(); ++i)
+                        ok = ok && visits[i] == 1 && bands[i] >= 0 && bands[i] < (std::min)(threads, rows)
+                             && (i == 0 || bands[i] >= bands[i - 1]);
+                    check.Expect(ok, "ParallelRows covers rows once (threads " + std::to_string(threads) + ", rows "
+                                         + std::to_string(rows) + ")");
+                }
+            }
+            bool threw = false;
+            try
+            {
+                ParallelRows(0, 100, 4, [](int band, int, int) {
+                    if (band == 2)
+                        throw std::runtime_error("x");
+                });
+            }
+            catch (const std::runtime_error&)
+            {
+                threw = true;
+            }
+            check.Expect(threw, "ParallelRows rethrows worker exception");
+            check.Expect(EffectiveThreadCount(8, 100, 10) == 1 && EffectiveThreadCount(8, 1000000, 3) == 3
+                             && EffectiveThreadCount(8, 1000000, 1000) == 8,
+                         "EffectiveThreadCount");
+
+            // 모든 등록 필터: 스레드 수와 관계없이 단일 스레드와 픽셀 단위로 같다 (홀수 높이, ROI, 투명 포함)
+            Image opaque = MakePattern(301, 257);
+            Image mixed = opaque;
+            for (int y = 0; y < mixed.Height(); y += 3)
+                for (int x = y % 5; x < mixed.Width(); x += 5)
+                    mixed.View().Row(y)[x] = (x + y) % 2 == 0 ? kTransparentPixel : (0x80000000u | (mixed.Row(y)[x] & 0xFFFFFF));
+            const Rect rois[] = { Rect{ 0, 0, 301, 257 }, Rect{ 7, 13, 280, 233 } };
+            for (const FilterInfo& info : FilterRegistry::Instance().Filters())
+            {
+                std::unique_ptr<FilterBase> filter = info.create();
+                std::string error;
+                if (info.name == "threshold")
+                    filter->SetParams({ "otsu" }, error);
+                else if (info.name == "brightness")
+                    filter->SetParams({ "b=30", "c=150" }, error);
+                else if (info.name == "custom")
+                    filter->SetParams({ "-1", "-1", "-1", "-1", "9", "-1", "-1", "-1", "-1" }, error);
+                for (Image* image : { &opaque, &mixed })
+                {
+                    for (const Rect& roi : rois)
+                    {
+                        Image single = *image;
+                        ApplyFilter(*filter, image->View(), single.View(), roi, 1);
+                        bool same = true;
+                        for (int threads : { 2, 3, 8, 1000 })
+                        {
+                            Image multi = *image;
+                            ApplyFilter(*filter, image->View(), multi.View(), roi, threads);
+                            same = same && multi == single;
+                        }
+                        check.Expect(same, "Multithread = single: " + info.name + (image == &mixed ? " (transparent)" : "")
+                                               + (roi.x > 0 ? " ROI" : ""));
+                    }
+                }
+            }
+
+            // 히스토그램, 파이프라인
+            for (int threads : { 2, 3, 8 })
+            {
+                check.Expect(SameHistogram(ComputeHistogram(mixed.View(), Rect{ 5, 3, 290, 250 }, 1),
+                                           ComputeHistogram(mixed.View(), Rect{ 5, 3, 290, 250 }, threads)),
+                             "Multithread histogram = single (" + std::to_string(threads) + ")");
+            }
+            Pipeline pipeline;
+            std::string error;
+            pipeline.Parse("gaussian, sharpen, grayscale, threshold:otsu", error);
+            Image single = opaque;
+            pipeline.Run(opaque.View(), single.View(), rois[1], 1);
+            Image multi = opaque;
+            pipeline.Run(opaque.View(), multi.View(), rois[1], 8);
+            check.Expect(single == multi, "Multithread pipeline = single");
+        }
+
+        // 정의대로 단순하게 계산한 3×3 (불투명 이미지용 기준값). 최적화한 경로와 비교한다.
+        Image ReferenceConvolution(Image& src, const Kernel3x3& kernel, const Rect& roi)
+        {
+            Image out = src;
+            const int w = src.Width();
+            const int h = src.Height();
+            for (int y = roi.y; y < roi.y + roi.height; ++y)
+                for (int x = roi.x; x < roi.x + roi.width; ++x)
+                {
+                    uint32_t result = 0;
+                    for (int shift = 0; shift <= 16; shift += 8)
+                    {
+                        long long sum = 0;
+                        for (int dy = -1; dy <= 1; ++dy)
+                            for (int dx = -1; dx <= 1; ++dx)
+                            {
+                                const int sx = (std::max)(0, (std::min)(w - 1, x + dx));
+                                const int sy = (std::max)(0, (std::min)(h - 1, y + dy));
+                                sum += static_cast<long long>(kernel.k[(dy + 1) * 3 + dx + 1])
+                                    * ((src.Row(sy)[sx] >> shift) & 0xFF);
+                            }
+                        const long long d = kernel.divisor;
+                        long long v = sum >= 0 ? (sum + d / 2) / d : -((-sum + d / 2) / d);
+                        v += kernel.offset;
+                        result |= static_cast<uint32_t>(v < 0 ? 0 : (v > 255 ? 255 : v)) << shift;
+                    }
+                    out.View().Row(y)[x] = result;
+                }
+            return out;
+        }
+
+        void TestConvolutionReference(Checker& check)
+        {
+            const Kernel3x3 kernels[] = {
+                Kernels::kIdentity, Kernels::kBoxBlur, Kernels::kGaussian, Kernels::kSharpen,
+                Kernel3x3{ { -1, -2, -1, 0, 0, 0, 1, 2, 1 }, 1, 128 },     // 음수 + 오프셋
+                Kernel3x3{ { 32, -32, 7, 0, 32, -5, 1, 1, 32 }, 7, -20 },  // 큰 계수, 합 ≠ 나눗수
+                Kernel3x3{ { 3, 3, 3, 3, 3, 3, 3, 3, 3 }, 1024, 0 },       // 큰 나눗수
+            };
+            const int sizes[][2] = { { 1, 1 }, { 2, 3 }, { 17, 9 }, { 64, 33 } };
+            int index = 0;
+            for (const Kernel3x3& kernel : kernels)
+            {
+                for (const auto& s : sizes)
+                {
+                    Image pattern = MakePattern(s[0], s[1]);
+                    for (const Rect& roi : { Rect{ 0, 0, s[0], s[1] }, Rect{ s[0] / 3, s[1] / 3, (s[0] + 1) / 2, (s[1] + 1) / 2 } })
+                    {
+                        Convolution3x3Filter filter("k", L"k", kernel);
+                        check.Expect(Filtered(filter, pattern, roi) == ReferenceConvolution(pattern, kernel, roi),
+                                     "Convolution = reference (kernel " + std::to_string(index) + ", " + SizeName(s[0], s[1])
+                                         + (roi.x > 0 ? " ROI)" : ")"));
+                    }
+                }
+                ++index;
+            }
+        }
+
         void TestRegistryAndParams(Checker& check)
         {
             const FilterRegistry& registry = FilterRegistry::Instance();
@@ -513,6 +676,8 @@ namespace ImageProc
         TestEdgesAndCustom(check);
         TestPipeline(check);
         TestStats(check);
+        TestParallel(check);
+        TestConvolutionReference(check);
 
         return check.Failures();
     }

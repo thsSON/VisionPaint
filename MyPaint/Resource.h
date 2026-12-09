@@ -6,6 +6,7 @@
 #define IDD_FILTER               133
 #define IDD_HISTOGRAM            134
 #define IDD_PIPELINE             135
+#define IDD_BENCHMARK            136
 #define IDC_CANVAS               1000
 #define IDC_STATUSBAR            1001
 #define IDC_TOOLPANEL            1002
@@ -40,6 +41,10 @@
 #define IDC_PIPE_SAVE            1031
 #define IDC_PIPE_PREVIEW         1032
 #define IDC_PIPE_INFO            1033
+#define IDC_BENCH_LIST           1034
+#define IDC_BENCH_INFO           1035
+#define IDC_BENCH_RUN            1036
+#define IDC_BENCH_COPY           1037
 #define ID_IMAGE_BACKGROUND_COLOR       32771
 #define ID_IMAGE_TRANSPARENT_BACKGROUND 32772
 #define ID_IMAGE_ROTATE_RIGHT           32773
@@ -59,12 +64,14 @@
 #define ID_VISION_PIPELINE              32900
 #define ID_VISION_HISTOGRAM             32901
 #define ID_VISION_OPEN_LOG_FOLDER       32902
+#define ID_VISION_MULTITHREAD           32903
+#define ID_VISION_BENCHMARK             32904
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        136
-#define _APS_NEXT_COMMAND_VALUE         32903
-#define _APS_NEXT_CONTROL_VALUE         1034
+#define _APS_NEXT_RESOURCE_VALUE        137
+#define _APS_NEXT_COMMAND_VALUE         32905
+#define _APS_NEXT_CONTROL_VALUE         1038
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

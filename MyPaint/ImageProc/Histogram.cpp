@@ -1,30 +1,63 @@
 #include "ImageProc/Histogram.h"
 #include "ImageProc/Filter.h"
+#include "ImageProc/Parallel.h"
 
 #include <cmath>
 
 namespace ImageProc
 {
-    Histogram ComputeHistogram(const ImageView& view, const Rect& roi)
+    namespace
     {
-        Histogram h;
-        const Rect r = ClipRect(roi, view.width, view.height);
-        for (int y = r.y; y < r.y + r.height; ++y)
+        void CountRows(const ImageView& view, const Rect& r, int rowBegin, int rowEnd, Histogram& h)
         {
-            const uint32_t* row = view.Row(y);
-            for (int x = r.x; x < r.x + r.width; ++x)
+            for (int y = rowBegin; y < rowEnd; ++y)
             {
-                const uint32_t p = row[x];
-                if (IsFullyTransparent(p))
-                    continue;
-                ++h.red[(p >> 16) & 0xFF];
-                ++h.green[(p >> 8) & 0xFF];
-                ++h.blue[p & 0xFF];
-                ++h.gray[Luma(p)];
-                ++h.count;
+                const uint32_t* row = view.Row(y);
+                for (int x = r.x; x < r.x + r.width; ++x)
+                {
+                    const uint32_t p = row[x];
+                    if (IsFullyTransparent(p))
+                        continue;
+                    ++h.red[(p >> 16) & 0xFF];
+                    ++h.green[(p >> 8) & 0xFF];
+                    ++h.blue[p & 0xFF];
+                    ++h.gray[Luma(p)];
+                    ++h.count;
+                }
             }
         }
-        return h;
+    }
+
+    Histogram ComputeHistogram(const ImageView& view, const Rect& roi, int threads)
+    {
+        const Rect r = ClipRect(roi, view.width, view.height);
+        const int n = EffectiveThreadCount(threads, static_cast<long long>(r.width) * r.height, r.height);
+        if (n <= 1)
+        {
+            Histogram h;
+            CountRows(view, r, r.y, r.y + r.height, h);
+            return h;
+        }
+
+        // 묶음마다 자기 히스토그램을 따로 센다
+        std::vector<Histogram> partial(static_cast<size_t>(n));
+        ParallelRows(r.y, r.y + r.height, n, [&](int band, int rowBegin, int rowEnd) {
+            CountRows(view, r, rowBegin, rowEnd, partial[static_cast<size_t>(band)]);
+        });
+
+        Histogram total;
+        for (const Histogram& h : partial)
+        {
+            for (int i = 0; i < 256; ++i)
+            {
+                total.gray[i] += h.gray[i];
+                total.red[i] += h.red[i];
+                total.green[i] += h.green[i];
+                total.blue[i] += h.blue[i];
+            }
+            total.count += h.count;
+        }
+        return total;
     }
 
     HistogramStats ComputeStats(const Bins& bins)

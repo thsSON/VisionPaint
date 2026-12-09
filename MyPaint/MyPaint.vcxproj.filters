@@ -64,10 +64,13 @@
     <ClInclude Include="ImageProc\PointFilters.h"><Filter>ImageProc</Filter></ClInclude>
     <ClInclude Include="ImageProc\Convolution.h"><Filter>ImageProc</Filter></ClInclude>
     <ClInclude Include="ImageProc\Pipeline.h"><Filter>ImageProc</Filter></ClInclude>
+    <ClInclude Include="ImageProc\Parallel.h"><Filter>ImageProc</Filter></ClInclude>
     <ClInclude Include="Vision\FilterDlg.h"><Filter>Vision</Filter></ClInclude>
     <ClInclude Include="Vision\FilterSession.h"><Filter>Vision</Filter></ClInclude>
     <ClInclude Include="Vision\HistogramDlg.h"><Filter>Vision</Filter></ClInclude>
     <ClInclude Include="Vision\PipelineDlg.h"><Filter>Vision</Filter></ClInclude>
+    <ClInclude Include="Vision\BenchmarkDlg.h"><Filter>Vision</Filter></ClInclude>
+    <ClInclude Include="Vision\VisionSettings.h"><Filter>Vision</Filter></ClInclude>
     <ClInclude Include="Infra\Logger.h"><Filter>Infra</Filter></ClInclude>
     <ClInclude Include="Utils\FloodFill.h"><Filter>Utils</Filter></ClInclude>
     <ClInclude Include="Utils\ImageIO.h"><Filter>Utils</Filter></ClInclude>
@@ -102,10 +105,12 @@
     <ClCompile Include="ImageProc\PointFilters.cpp"><Filter>ImageProc</Filter></ClCompile>
     <ClCompile Include="ImageProc\Convolution.cpp"><Filter>ImageProc</Filter></ClCompile>
     <ClCompile Include="ImageProc\Pipeline.cpp"><Filter>ImageProc</Filter></ClCompile>
+    <ClCompile Include="ImageProc\Parallel.cpp"><Filter>ImageProc</Filter></ClCompile>
     <ClCompile Include="Vision\FilterDlg.cpp"><Filter>Vision</Filter></ClCompile>
     <ClCompile Include="Vision\FilterSession.cpp"><Filter>Vision</Filter></ClCompile>
     <ClCompile Include="Vision\HistogramDlg.cpp"><Filter>Vision</Filter></ClCompile>
     <ClCompile Include="Vision\PipelineDlg.cpp"><Filter>Vision</Filter></ClCompile>
+    <ClCompile Include="Vision\BenchmarkDlg.cpp"><Filter>Vision</Filter></ClCompile>
     <ClCompile Include="Infra\Logger.cpp"><Filter>Infra</Filter></ClCompile>
     <ClCompile Include="Utils\FloodFill.cpp"><Filter>Utils</Filter></ClCompile>
     <ClCompile Include="Utils\ImageIO.cpp"><Filter>Utils</Filter></ClCompile>

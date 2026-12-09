@@ -41,6 +41,12 @@ namespace ImageProc
         void SetKernel(const Kernel3x3& kernel);
 
     private:
+        // 모두 불투명할 때의 빠른 경로: 행마다 채널을 한 번만 풀어 float 배열(B, G, R)로 만들고
+        // 위·가운데·아래 세 행을 돌려 쓴다. 곱셈-덧셈 루프는 분기 없는 배열 연산이라 컴파일러가 벡터화한다.
+        // (정수 값의 합이라 float로도 정확하다: |Σ k·v| ≤ 9 · 1024 · 255 < 2^24)
+        void ApplyRowsOpaque(const ImageView& src, const ImageView& dst, const Rect& roi, int rowBegin, int rowEnd) const;
+
+    private:
         const char* m_name;
         const wchar_t* m_displayName;
         Kernel3x3 m_kernel;

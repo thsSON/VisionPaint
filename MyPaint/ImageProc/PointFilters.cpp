@@ -100,7 +100,7 @@ namespace ImageProc
 
     void ThresholdFilter::BuildLut(const ImageView& src, const Rect& roi)
     {
-        m_used = Value(kOtsu) != 0 ? OtsuThreshold(ComputeHistogram(src, roi).gray) : Value(kThreshold);
+        m_used = Value(kOtsu) != 0 ? OtsuThreshold(ComputeHistogram(src, roi, ThreadCount()).gray) : Value(kThreshold);
         const bool invert = Value(kInvert) != 0;
         for (int i = 0; i < 256; ++i)
             m_lut[i] = ((i > m_used) != invert) ? 255 : 0;

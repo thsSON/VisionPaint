@@ -30,7 +30,8 @@ namespace ImageProc
     };
 
     // roi(이미지 안으로 잘림) 안의 픽셀을 센다.
-    Histogram ComputeHistogram(const ImageView& view, const Rect& roi);
+    // threads > 1이면 스레드마다 지역 히스토그램을 센 뒤 합친다 (같은 칸에 동시에 쓰지 않음).
+    Histogram ComputeHistogram(const ImageView& view, const Rect& roi, int threads = 1);
 
     // Otsu: 두 무리(어두운 쪽 ≤ T < 밝은 쪽)의 클래스 간 분산이 가장 큰 T (0~255).
     // 최대가 여러 T에서 같으면(두 무리 사이가 비어 있으면) 그 구간의 가운데를 고른다.

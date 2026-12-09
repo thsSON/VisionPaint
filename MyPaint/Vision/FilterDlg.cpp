@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Vision/FilterDlg.h"
 #include "Vision/FilterSession.h"
+#include "Vision/VisionSettings.h"
 #include "Resource.h"
 
 #ifdef _DEBUG
@@ -243,8 +244,11 @@ void CFilterDlg::RunPreview()
         try
         {
             ImageProc::FilterBase& filter = m_filter;
-            ms = m_session->Apply([&filter](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
-                                            const ImageProc::Rect& roi) { ImageProc::ApplyFilter(filter, src, dst, roi); });
+            const int threads = VisionSettings::Threads();
+            ms = m_session->Apply([&filter, threads](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
+                                                     const ImageProc::Rect& roi) {
+                ImageProc::ApplyFilter(filter, src, dst, roi, threads);
+            });
         }
         catch (const std::bad_alloc&)
         {

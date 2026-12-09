@@ -115,7 +115,7 @@ namespace ImageProc
         return margin;
     }
 
-    std::vector<Pipeline::StepResult> Pipeline::Run(const ImageView& src, const ImageView& dst, const Rect& roi)
+    std::vector<Pipeline::StepResult> Pipeline::Run(const ImageView& src, const ImageView& dst, const Rect& roi, int threads)
     {
         std::vector<StepResult> results;
         if (m_steps.empty())
@@ -140,7 +140,7 @@ namespace ImageProc
         {
             const ImageView out = (i + 1 == count) ? dst : buffers[i % 2].View();
             const auto start = std::chrono::steady_clock::now();
-            ApplyFilter(*m_steps[i], current, out, roi);
+            ApplyFilter(*m_steps[i], current, out, roi, threads);
             StepResult result;
             result.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             result.autoInfo = m_steps[i]->AutoInfo();

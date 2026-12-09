@@ -1,4 +1,5 @@
 #include "ImageProc/Filter.h"
+#include "ImageProc/Parallel.h"
 
 #include <cstdlib>
 
@@ -156,12 +157,15 @@ namespace ImageProc
         return ImageView{ reinterpret_cast<uint8_t*>(view.Row(rect.y) + rect.x), rect.width, rect.height, view.stride };
     }
 
-    void ApplyFilter(FilterBase& filter, const ImageView& src, const ImageView& dst, const Rect& roi)
+    void ApplyFilter(FilterBase& filter, const ImageView& src, const ImageView& dst, const Rect& roi, int threads)
     {
         const Rect r = ClipRect(roi, src.width, src.height);
         if (r.width <= 0 || r.height <= 0)
             return;
+        const int n = EffectiveThreadCount(threads, static_cast<long long>(r.width) * r.height, r.height);
+        filter.SetThreadCount(n);
         filter.Prepare(src, r);
-        filter.ApplyRows(src, dst, r, r.y, r.y + r.height);
+        const FilterBase& f = filter;
+        ParallelRows(r.y, r.y + r.height, n, [&](int, int rowBegin, int rowEnd) { f.ApplyRows(src, dst, r, rowBegin, rowEnd); });
     }
 }
