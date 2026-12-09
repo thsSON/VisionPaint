@@ -82,6 +82,8 @@ struct ToolContext
     // 텍스트 도구용: 편집 중인 글 상자가 있으면 확정하고 true, 캔버스의 rect 위치에 새 글 상자 열기
     std::function<bool()> finishText;
     std::function<void(const CRect&)> beginText;
+    // 끄는 중인 사각형을 점선으로 미리 보여 준다. 빈 사각형이면 지운다. (획이 끝나거나 취소되면 자동으로 지워진다)
+    std::function<void(const CRect&)> previewFrame;
 
     COLORREF ActiveColor() const
     {

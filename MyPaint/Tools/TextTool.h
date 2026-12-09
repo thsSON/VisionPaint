@@ -12,6 +12,8 @@ public:
     void OnEnd(ToolContext& ctx, CPoint pt) override;
 
 private:
+    CRect BoxFor(CPoint pt) const;
+
     bool m_active = false; // 이번 클릭이 새 글 상자를 여는 클릭인지
     CPoint m_anchor;
 };

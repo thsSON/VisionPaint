@@ -21,7 +21,8 @@ namespace
 
     constexpr double kMinZoom = 0.02;
     constexpr double kMaxZoom = 16.0;
-    constexpr double kZoomLevels[] = { 0.125, 0.25, 0.5, 0.75, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0 };
+    // 휠 한 칸(WHEEL_DELTA)에 곱하는 배율. 현재 배율에 곱하므로 확대할수록 변화량도 커진다.
+    constexpr double kZoomStep = 1.1;
     constexpr int kMaxCanvasDimension = 30000;
     constexpr UINT kTextEditId = 100;
 
@@ -40,24 +41,14 @@ namespace
         return static_cast<int>(std::ceil(value * zoom - 1e-9));
     }
 
-    double NextZoomLevel(double zoom)
+    // 휠 입력량(zDelta)만큼 배율을 바꾼다. 한 칸(120)이면 1.1배, 정밀 휠·터치패드의 작은 값은 그만큼 조금,
+    // 빠르게 굴려 한 번에 여러 칸이 오면 1.1^칸 수. 지수로 계산하므로 같은 양을 되돌리면 원래 배율로 돌아온다.
+    double ScaleZoom(double zoom, double notches)
     {
-        for (const double level : kZoomLevels)
-        {
-            if (level > zoom + 1e-9)
-                return level;
-        }
-        return zoom;
-    }
-
-    double PreviousZoomLevel(double zoom)
-    {
-        for (auto it = std::rbegin(kZoomLevels); it != std::rend(kZoomLevels); ++it)
-        {
-            if (*it < zoom - 1e-9)
-                return *it;
-        }
-        return (std::max)(kMinZoom, zoom / 2); // 목록보다 작으면 절반씩
+        double scaled = zoom * std::pow(kZoomStep, notches);
+        if (std::abs(scaled - 1.0) < 1e-6) // 1.1^n · 1.1^-n의 부동소수 오차로 100%가 99.99…%가 되지 않게
+            scaled = 1.0;
+        return scaled;
     }
 
     void DrawDottedRect(CDC& dc, const CRect& rect)
@@ -295,12 +286,12 @@ void CCanvasView::ZoomTo(double zoom)
 
 void CCanvasView::ZoomIn()
 {
-    ZoomTo(NextZoomLevel(m_zoom));
+    ZoomTo(ScaleZoom(m_zoom, 1.0));
 }
 
 void CCanvasView::ZoomOut()
 {
-    ZoomTo(PreviousZoomLevel(m_zoom));
+    ZoomTo(ScaleZoom(m_zoom, -1.0));
 }
 
 void CCanvasView::ZoomToFit()
@@ -378,7 +369,7 @@ BOOL CCanvasView::OnMouseWheel(UINT nFlags, short zDelta, CPoint pt)
     if (nFlags & MK_CONTROL)
     {
         ScreenToClient(&pt);
-        SetZoomAround(zDelta > 0 ? NextZoomLevel(m_zoom) : PreviousZoomLevel(m_zoom), pt);
+        SetZoomAround(ScaleZoom(m_zoom, static_cast<double>(zDelta) / WHEEL_DELTA), pt);
         return TRUE;
     }
 
@@ -431,7 +422,18 @@ ToolContext CCanvasView::MakeContext()
         },
         [this]() { return CommitText(); },
         [this](const CRect& box) { BeginText(box); },
+        [this](const CRect& r) { SetPreviewFrame(r); },
     };
+}
+
+void CCanvasView::SetPreviewFrame(const CRect& canvasRect)
+{
+    if (canvasRect == m_previewFrame)
+        return;
+    // 이전 테두리와 새 테두리 자리를 모두 다시 그린다.
+    InvalidateCanvasRect(m_previewFrame);
+    m_previewFrame = canvasRect;
+    InvalidateCanvasRect(m_previewFrame);
 }
 
 void CCanvasView::NotifySelectionChanged()
@@ -631,6 +633,12 @@ void CCanvasView::OnPaint()
     {
         DrawResizeHandles(memDC);
         DrawSelectionFrame(memDC);
+        if (!m_previewFrame.IsRectEmpty())
+        {
+            CRect frame = CanvasToClient(m_previewFrame);
+            frame.InflateRect(1, 1);
+            DrawDottedRect(memDC, frame);
+        }
         if (IsTextEditing())
         {
             CRect frame = CanvasToClient(m_textBox);
@@ -854,6 +862,7 @@ void CCanvasView::EndStroke(CPoint clientPt)
 
     ToolContext ctx = MakeContext();
     m_tool->OnEnd(ctx, ClientToCanvas(clientPt));
+    SetPreviewFrame(CRect());
     ReleaseStrokeCapture();
 
     const CRect dirty = m_strokeDirty;
@@ -873,6 +882,7 @@ void CCanvasView::CancelStroke()
         return;
 
     m_stroking = false;
+    SetPreviewFrame(CRect());
     ReleaseStrokeCapture();
 
     if (!m_strokeDirty.IsRectEmpty())

@@ -136,6 +136,7 @@ private:
 
     ToolContext MakeContext();
     void InvalidateCanvasRect(const CRect& canvasRect);
+    void SetPreviewFrame(const CRect& canvasRect);
 
     // 줌·글꼴·내용에 맞춰 글 상자 창의 위치, 크기, 글꼴을 맞춘다.
     void LayoutTextEdit();
@@ -163,6 +164,7 @@ private:
     std::vector<int> m_mapX;               // 화면 x → 캔버스 x (줌)
     CSelection m_selection;
     CRect m_drawnSelection; // 마지막으로 그린 선택 영역 (지울 때 다시 그릴 범위)
+    CRect m_previewFrame;   // 도구가 끄는 중인 사각형 미리보기 (캔버스 좌표, 텍스트 상자 등)
     bool m_trackingLeave = false;
 
     CEdit m_textEdit;
