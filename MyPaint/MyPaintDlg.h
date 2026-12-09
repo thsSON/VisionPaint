@@ -4,6 +4,7 @@
 #include "Tools/Tool.h"
 #include "UI/CanvasView.h"
 #include "UI/ToolPanel.h"
+#include "Vision/HistogramDlg.h"
 
 #include <array>
 #include <map>
@@ -58,6 +59,9 @@ protected:
     afx_msg void OnImageFlipHorizontal();
     afx_msg void OnImageFlipVertical();
     afx_msg void OnVisionFilter(UINT id);
+    afx_msg void OnVisionPipeline();
+    afx_msg void OnVisionHistogram();
+    afx_msg void OnVisionOpenLogFolder();
 
     DECLARE_MESSAGE_MAP()
 
@@ -87,6 +91,8 @@ private:
     void ResizeCanvasTo(CSize size);
     // [비전] 메뉴를 필터 등록부에서 만든다. (필터를 추가해도 이 코드는 바뀌지 않는다)
     void BuildVisionMenu();
+    // 그림 파일을 열고 결과를 로그에 남긴다.
+    bool OpenDocument(const CString& path);
 
     // 저장하지 않은 변경이 있으면 저장 여부를 묻는다. 계속 진행해도 되면 true.
     bool ConfirmDiscardChanges();
@@ -107,4 +113,5 @@ private:
     CStatusBarCtrl m_statusBar;
     // 필터별 마지막 파라미터 (다음에 열 때 그대로)
     std::map<std::string, std::vector<int>> m_filterParams;
+    CHistogramDlg m_histogramDlg; // 모덜리스, 처음 열 때 만든다
 };

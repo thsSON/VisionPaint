@@ -23,6 +23,7 @@ namespace ImageProc
         std::wstring category;    // 메뉴 하위 묶음 이름. 비어 있으면 최상위
         int order = 0;            // 메뉴 순서 (작을수록 위)
         bool hasParams = false;   // 파라미터 대화 상자가 필요한지
+        int margin = 0;           // FilterBase::Margin()
         FilterFactory create;
     };
 
@@ -38,6 +39,8 @@ namespace ImageProc
         const FilterInfo* Find(const std::string& name) const;
         // order 순서
         const std::vector<FilterInfo>& Filters() const { return m_filters; }
+        // 등록된 필터 중 가장 큰 이웃 범위 (파이프라인은 단계가 바뀔 수 있어 이것으로 원본 주변을 확보한다)
+        int MaxMargin() const;
 
     private:
         FilterRegistry() = default;

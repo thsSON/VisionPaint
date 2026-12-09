@@ -37,12 +37,49 @@ namespace ImageProc
         void ApplyRows(const ImageView& src, const ImageView& dst, const Rect& roi,
                        int rowBegin, int rowEnd) const override;
 
+    protected:
+        void SetKernel(const Kernel3x3& kernel);
+
     private:
         const char* m_name;
         const wchar_t* m_displayName;
         Kernel3x3 m_kernel;
         bool m_normalized;     // 계수 합 = 나눗수
         bool m_opaque = false; // Prepare: roi와 그 이웃이 모두 불투명한지
+    };
+
+    // 사용자 정의 커널: 계수 9개(k1~k9, 행 우선), 나눗수(0이면 계수 합, 합이 0 이하면 1), 오프셋을 파라미터로 받는다.
+    // 레시피 예: custom:0:-1:0:-1:5:-1:0:-1:0   (나눗수·오프셋 생략 = 자동, 0)
+    class CustomKernelFilter : public Convolution3x3Filter
+    {
+    public:
+        CustomKernelFilter();
+        void Prepare(const ImageView& src, const Rect& roi) override;
+        std::string AutoInfo() const override;
+        // 파라미터로 만든 커널 (나눗수 자동 계산 반영)
+        Kernel3x3 BuildKernel() const;
+    };
+
+    // 에지 검출. 휘도(Luma)로 계산하고 결과는 회색이다. 투명한 이웃은 가운데 픽셀로 대신한다.
+    //   Sobel     : √(Gx² + Gy²), Gx = [-1 0 1; -2 0 2; -1 0 1], Gy = Gx의 전치
+    //   Laplacian : |4·가운데 − 상하좌우 합|
+    class EdgeFilter : public FilterBase
+    {
+    public:
+        enum class Kind
+        {
+            Sobel,
+            Laplacian,
+        };
+        explicit EdgeFilter(Kind kind) : m_kind(kind) {}
+        const char* Name() const override;
+        std::wstring DisplayName() const override;
+        int Margin() const override { return 1; }
+        void ApplyRows(const ImageView& src, const ImageView& dst, const Rect& roi,
+                       int rowBegin, int rowEnd) const override;
+
+    private:
+        Kind m_kind;
     };
 
     // 기본 제공 커널

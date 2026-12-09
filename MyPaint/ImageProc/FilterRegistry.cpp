@@ -20,6 +20,7 @@ namespace ImageProc
         info.category = category;
         info.order = order;
         info.hasParams = !sample->Params().empty();
+        info.margin = sample->Margin();
         info.create = std::move(factory);
 
         // order 순서를 유지하며 넣는다. (등록되는 순서는 파일 링크 순서에 따라 달라질 수 있다)
@@ -34,6 +35,14 @@ namespace ImageProc
     {
         const FilterInfo* info = Find(name);
         return info != nullptr ? info->create() : nullptr;
+    }
+
+    int FilterRegistry::MaxMargin() const
+    {
+        int margin = 0;
+        for (const FilterInfo& info : m_filters)
+            margin = (std::max)(margin, info.margin);
+        return margin;
     }
 
     const FilterInfo* FilterRegistry::Find(const std::string& name) const

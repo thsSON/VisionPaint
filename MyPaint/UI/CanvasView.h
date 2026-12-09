@@ -79,6 +79,8 @@ public:
     // 손잡이를 끄는 중(새 크기)과 놓았을 때(새 크기로 바꿔 달라는 요청)
     std::function<void(CSize)> onCanvasResizing;
     std::function<void(CSize)> onCanvasResizeRequested;
+    // 선택 영역이 바뀌었을 때 (히스토그램 ROI 갱신)
+    std::function<void()> onSelectionChanged;
 
 protected:
     afx_msg void OnPaint();

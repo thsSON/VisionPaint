@@ -2,6 +2,7 @@
 
 #include "ImageProc/Filter.h"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -12,15 +13,20 @@ class CFilterSession;
 // 그래서 필터를 새로 추가해도 이 대화 상자는 고치지 않는다.
 //
 // 값을 바꿀 때마다 캔버스에 바로 미리보기하고 처리 시간과 자동으로 정해진 값(Otsu T 등)을 보여 준다.
-// 확인/취소 뒤의 확정과 되돌리기는 호출한 쪽이 세션으로 한다.
+// 확인/취소 뒤의 확정과 되돌리기는 호출한 쪽이 세션으로 한다. 취소하면 필터 값은 열기 전으로 돌아간다.
+// session이 nullptr이면 미리보기 없이 값만 고친다 (파이프라인 단계 편집).
 class CFilterDlg : public CDialog
 {
 public:
-    CFilterDlg(ImageProc::FilterBase& filter, CFilterSession& session, const CString& targetText, CWnd* parent);
+    CFilterDlg(ImageProc::FilterBase& filter, CFilterSession* session, const CString& targetText, CWnd* parent);
+
+    // 미리보기를 계산한 뒤 (히스토그램 창의 임계값 표시 등)
+    std::function<void(const ImageProc::FilterBase&)> onPreview;
 
 protected:
     BOOL OnInitDialog() override;
     BOOL OnCommand(WPARAM wParam, LPARAM lParam) override;
+    void OnCancel() override;
 
     afx_msg void OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
     afx_msg void OnPreviewToggled();
@@ -46,7 +52,8 @@ private:
     bool PreviewEnabled() const;
 
     ImageProc::FilterBase& m_filter;
-    CFilterSession& m_session;
+    CFilterSession* m_session;
+    std::vector<int> m_initialValues;
     CString m_targetText;
     std::vector<Row> m_rows;
     bool m_updating = false;

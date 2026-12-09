@@ -3,8 +3,12 @@
 #include "MyPaintDlg.h"
 #include "ImageProc/FilterRegistry.h"
 #include "ImageProc/Geometry.h"
+#include "ImageProc/Pipeline.h"
+#include "ImageProc/PointFilters.h"
+#include "Infra/Logger.h"
 #include "Vision/FilterDlg.h"
 #include "Vision/FilterSession.h"
+#include "Vision/PipelineDlg.h"
 #include "UI/ResizeDlg.h"
 #include "Utils/Clipboard.h"
 #include "Utils/ImageIO.h"
@@ -64,6 +68,9 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_COMMAND(ID_IMAGE_FLIP_HORIZONTAL, &CMyPaintDlg::OnImageFlipHorizontal)
     ON_COMMAND(ID_IMAGE_FLIP_VERTICAL, &CMyPaintDlg::OnImageFlipVertical)
     ON_COMMAND_RANGE(ID_VISION_FILTER_FIRST, ID_VISION_FILTER_LAST, &CMyPaintDlg::OnVisionFilter)
+    ON_COMMAND(ID_VISION_PIPELINE, &CMyPaintDlg::OnVisionPipeline)
+    ON_COMMAND(ID_VISION_HISTOGRAM, &CMyPaintDlg::OnVisionHistogram)
+    ON_COMMAND(ID_VISION_OPEN_LOG_FOLDER, &CMyPaintDlg::OnVisionOpenLogFolder)
 END_MESSAGE_MAP()
 
 CMyPaintDlg::CMyPaintDlg(CWnd* pParent) : CDialog(IDD_MYPAINT_DIALOG, pParent)
@@ -84,6 +91,8 @@ BOOL CMyPaintDlg::OnInitDialog()
     SetIcon(m_hIcon, FALSE);
 
     m_hAccel = ::LoadAccelerators(AfxGetResourceHandle(), MAKEINTRESOURCE(IDR_ACCEL));
+    Logger::Initialize();
+    Logger::Write(Logger::Level::Info, L"App", { L"start" });
     BuildVisionMenu();
 
     if (!m_document.New(kDefaultCanvasWidth, kDefaultCanvasHeight))
@@ -115,6 +124,7 @@ BOOL CMyPaintDlg::OnInitDialog()
         ShowStatusMessage(text);
     };
     m_canvas.onCanvasResizeRequested = [this](CSize size) { ResizeCanvasTo(size); };
+    m_canvas.onSelectionChanged = [this]() { m_histogramDlg.RequestUpdate(); };
 
     SelectTool(ToolId::Pencil);
 
@@ -124,13 +134,7 @@ BOOL CMyPaintDlg::OnInitDialog()
     // 명령줄로 받은 파일을 연다. (탐색기에서 exe에 그림을 끌어다 놓는 경우 등)
     // 창 크기가 정해진 뒤에 열어야 큰 그림을 창에 맞춰 보여 줄 수 있다.
     if (__argc > 1)
-    {
-        CString error;
-        if (m_document.Open(__wargv[1], error))
-            OnDocumentReplaced();
-        else
-            ShowError(error);
-    }
+        OpenDocument(__wargv[1]);
 
     UpdateTitle();
     UpdateCanvasSizeStatus();
@@ -520,6 +524,7 @@ void CMyPaintDlg::ApplyBackground(const CanvasBackground& background)
 void CMyPaintDlg::RefreshDocumentView()
 {
     m_canvas.Invalidate(FALSE);
+    m_histogramDlg.RequestUpdate();
     m_toolPanel.SetBackgroundPreview(m_document.Background());
     UpdateTitle();
 }
@@ -545,6 +550,7 @@ void CMyPaintDlg::OnEditRedo()
 void CMyPaintDlg::OnCanvasEdited()
 {
     UpdateTitle();
+    m_histogramDlg.RequestUpdate();
 }
 
 void CMyPaintDlg::OnSize(UINT nType, int cx, int cy)
@@ -593,14 +599,7 @@ void CMyPaintDlg::OnFileOpen()
     CFileDialog dialog(TRUE, nullptr, nullptr, OFN_FILEMUSTEXIST | OFN_HIDEREADONLY, ImageIO::OpenFilter(), this);
     if (dialog.DoModal() != IDOK)
         return;
-
-    CString error;
-    if (!m_document.Open(dialog.GetPathName(), error))
-    {
-        ShowError(error);
-        return;
-    }
-    OnDocumentReplaced();
+    OpenDocument(dialog.GetPathName());
 }
 
 void CMyPaintDlg::OnFileSave()
@@ -635,9 +634,13 @@ bool CMyPaintDlg::SaveDocument(bool askPath)
     CString error;
     if (!m_document.SaveAs(path, error))
     {
+        Logger::Write(Logger::Level::Error, L"Save", { path, error });
         ShowError(error);
         return false;
     }
+    CString size;
+    size.Format(L"%dx%d", m_document.Canvas().Width(), m_document.Canvas().Height());
+    Logger::Write(Logger::Level::Info, L"Save", { path, size, L"OK" });
     UpdateTitle();
     return true;
 }
@@ -797,6 +800,11 @@ void CMyPaintDlg::BuildVisionMenu()
         }
         ::AppendMenu(it->second, MF_STRING, id, text);
     }
+    vision.AppendMenu(MF_SEPARATOR);
+    vision.AppendMenu(MF_STRING, ID_VISION_PIPELINE, L"파이프라인(&P)...\tCtrl+Shift+P");
+    vision.AppendMenu(MF_STRING, ID_VISION_HISTOGRAM, L"히스토그램(&H)\tCtrl+H");
+    vision.AppendMenu(MF_SEPARATOR);
+    vision.AppendMenu(MF_STRING, ID_VISION_OPEN_LOG_FOLDER, L"로그 폴더 열기(&L)");
     menuBar->AppendMenu(MF_POPUP, reinterpret_cast<UINT_PTR>(vision.Detach()), L"비전(&R)");
     DrawMenuBar();
 }
@@ -823,20 +831,24 @@ void CMyPaintDlg::OnVisionFilter(UINT id)
             filter->SetValue(i, saved->second[i]);
     }
 
-    CFilterSession session(m_document, m_canvas, *filter);
-    if (!session.Begin())
+    CFilterSession session(m_document, m_canvas);
+    if (!session.Begin(filter->Margin()))
     {
         ShowError(CString(info.displayName.c_str()) + L": 적용할 영역이 없거나 메모리가 부족합니다.");
         return;
     }
-    const CSize size = session.TargetSize();
-    CString target;
-    target.Format(session.OnSelection() ? L"%d × %dpx, 선택 영역" : L"%d × %dpx", size.cx, size.cy);
 
     if (info.hasParams)
     {
-        CFilterDlg dialog(*filter, session, target, this);
-        if (dialog.DoModal() != IDOK)
+        CFilterDlg dialog(*filter, &session, session.TargetText(), this);
+        // 이진화: 히스토그램 창에 지금 임계값을 선으로 보여 준다.
+        dialog.onPreview = [this](const ImageProc::FilterBase& f) {
+            if (const auto* threshold = dynamic_cast<const ImageProc::ThresholdFilter*>(&f))
+                m_histogramDlg.SetMarker(threshold->UsedThreshold());
+        };
+        const INT_PTR result = dialog.DoModal();
+        m_histogramDlg.SetMarker(-1);
+        if (result != IDOK)
         {
             session.Restore();
             return;
@@ -848,18 +860,151 @@ void CMyPaintDlg::OnVisionFilter(UINT id)
     }
 
     // 확정할 때는 미리보기 여부와 관계없이 지금 파라미터로 한 번 더 계산한다. (상태 표시줄의 시간 = 실제 적용 시간)
+    ImageProc::FilterBase& f = *filter;
+    const CString recipe = CString(CA2W(ImageProc::StepToRecipe(f).c_str(), CP_UTF8));
     double ms = 0;
+    try
     {
         CWaitCursor wait;
-        ms = session.Apply();
+        ms = session.Apply([&f](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
+                                const ImageProc::Rect& roi) { ImageProc::ApplyFilter(f, src, dst, roi); });
+    }
+    catch (const std::bad_alloc&)
+    {
+        session.Restore();
+        Logger::Write(Logger::Level::Error, L"Filter", { recipe, session.LogTarget(), L"out of memory" });
+        ShowError(CString(info.displayName.c_str()) + L": 메모리가 부족해 작업하지 못했습니다.");
+        return;
     }
     if (session.Commit())
         OnCanvasEdited();
 
+    const CString autoInfo = CString(CA2W(filter->AutoInfo().c_str(), CP_UTF8));
+    CString time;
+    time.Format(L"%.1f ms", ms);
+    Logger::Write(Logger::Level::Info, L"Filter",
+                  { autoInfo.IsEmpty() ? recipe : recipe + L"(" + autoInfo + L")", session.LogTarget(), L"1 thread",
+                    time, L"OK" });
+
     CString message;
-    message.Format(L"%s (%s): %.1f ms", info.displayName.c_str(), target.GetString(), ms);
-    const std::string autoInfo = filter->AutoInfo();
-    if (!autoInfo.empty())
-        message += L" · " + CString(CA2W(autoInfo.c_str(), CP_UTF8));
+    message.Format(L"%s (%s): %s", info.displayName.c_str(), session.TargetText().GetString(), time.GetString());
+    if (!autoInfo.IsEmpty())
+        message += L" · " + autoInfo;
     ShowStatusMessage(message);
+}
+
+void CMyPaintDlg::OnVisionPipeline()
+{
+    if (m_canvas.IsStroking() || !m_document.Canvas().IsValid())
+        return;
+    if (m_canvas.CommitText())
+        OnCanvasEdited();
+
+    CFilterSession session(m_document, m_canvas);
+    // 단계는 대화 상자에서 바뀌므로 등록된 필터 중 가장 큰 이웃 범위만큼 원본을 확보한다.
+    if (!session.Begin(ImageProc::FilterRegistry::Instance().MaxMargin()))
+    {
+        ShowError(L"파이프라인: 적용할 영역이 없거나 메모리가 부족합니다.");
+        return;
+    }
+    CPipelineDlg dialog(session, this);
+    if (dialog.DoModal() != IDOK || dialog.Pipeline().Empty())
+    {
+        session.Restore();
+        return;
+    }
+
+    ImageProc::Pipeline& pipeline = dialog.Pipeline();
+    std::vector<ImageProc::Pipeline::StepResult> results;
+    double ms = 0;
+    try
+    {
+        CWaitCursor wait;
+        ms = session.Apply([&](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
+                               const ImageProc::Rect& roi) { results = pipeline.Run(src, dst, roi); });
+    }
+    catch (const std::bad_alloc&)
+    {
+        session.Restore();
+        Logger::Write(Logger::Level::Error, L"Pipeline",
+                      { CString(CA2W(pipeline.ToRecipe().c_str(), CP_UTF8)), session.LogTarget(), L"out of memory" });
+        ShowError(L"파이프라인: 메모리가 부족해 작업하지 못했습니다.");
+        return;
+    }
+    // 파이프라인 전체가 실행 취소 한 단계
+    if (session.Commit())
+        OnCanvasEdited();
+
+    CString time;
+    time.Format(L"%.1f ms", ms);
+    Logger::Write(Logger::Level::Info, L"Pipeline",
+                  { CString(CA2W(pipeline.Describe(results).c_str(), CP_UTF8)), session.LogTarget(), L"1 thread", time,
+                    L"OK" });
+
+    CString message;
+    message.Format(L"파이프라인 %zu단계 (%s): %s", pipeline.Steps().size(), session.TargetText().GetString(),
+                   time.GetString());
+    for (const auto& r : results)
+    {
+        if (!r.autoInfo.empty())
+            message += L" · " + CString(CA2W(r.autoInfo.c_str(), CP_UTF8));
+    }
+    ShowStatusMessage(message);
+}
+
+void CMyPaintDlg::OnVisionHistogram()
+{
+    if (m_histogramDlg.GetSafeHwnd() == nullptr)
+    {
+        // 선택 영역이 있으면 그 영역(ROI), 떠 있는 선택 영역이면 그 이미지
+        m_histogramDlg.Create(this, [this](ImageProc::ImageView& view, ImageProc::Rect& roi, CString& target) {
+            if (!m_document.Canvas().IsValid())
+                return false;
+            CSelection& selection = m_canvas.Selection();
+            if (selection.IsFloating())
+            {
+                view = selection.FloatingView();
+                roi = ImageProc::Rect{ 0, 0, view.width, view.height };
+                target.Format(L"선택 영역 %d × %dpx", view.width, view.height);
+                return true;
+            }
+            view = m_document.Canvas().View();
+            CRect r = m_document.Canvas().Bounds();
+            if (selection.IsActive() && r.IntersectRect(&selection.Rect(), m_document.Canvas().Bounds()))
+                target.Format(L"선택 영역 %d × %dpx", r.Width(), r.Height());
+            else
+                target.Format(L"전체 %d × %dpx", r.Width(), r.Height());
+            roi = ImageProc::Rect{ r.left, r.top, r.Width(), r.Height() };
+            return true;
+        });
+    }
+    m_histogramDlg.ShowAndUpdate();
+}
+
+void CMyPaintDlg::OnVisionOpenLogFolder()
+{
+    const CString folder = Logger::Folder();
+    if (folder.IsEmpty())
+    {
+        ShowError(L"로그 폴더를 만들 수 없어 로그를 기록하지 않고 있습니다.");
+        return;
+    }
+    ::ShellExecuteW(m_hWnd, L"open", folder, nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+bool CMyPaintDlg::OpenDocument(const CString& path)
+{
+    CString error;
+    CWaitCursor wait;
+    if (!m_document.Open(path, error))
+    {
+        Logger::Write(Logger::Level::Error, L"Open", { path, error });
+        ShowError(error);
+        return false;
+    }
+    CString size;
+    size.Format(L"%dx%d", m_document.Canvas().Width(), m_document.Canvas().Height());
+    Logger::Write(Logger::Level::Info, L"Open", { path, size, L"OK" });
+    OnDocumentReplaced();
+    return true;
 }

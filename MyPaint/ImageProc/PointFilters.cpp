@@ -95,7 +95,7 @@ namespace ImageProc
 
     std::string ThresholdFilter::AutoInfo() const
     {
-        return "T=" + std::to_string(m_used) + (Value(kOtsu) != 0 ? " (Otsu)" : "");
+        return "T=" + std::to_string(m_used);
     }
 
     void ThresholdFilter::BuildLut(const ImageView& src, const Rect& roi)

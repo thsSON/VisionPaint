@@ -444,6 +444,8 @@ void CCanvasView::NotifySelectionChanged()
     m_drawnSelection = now;
     if (!dirty.IsRectEmpty())
         InvalidateCanvasRect(dirty);
+    if (onSelectionChanged)
+        onSelectionChanged();
 }
 
 bool CCanvasView::CommitSelection()

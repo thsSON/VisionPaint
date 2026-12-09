@@ -1,6 +1,8 @@
 #include "ImageProc/Convolution.h"
 #include "ImageProc/FilterRegistry.h"
 
+#include <cmath>
+
 namespace ImageProc
 {
     namespace
@@ -48,10 +50,18 @@ namespace ImageProc
     Convolution3x3Filter::Convolution3x3Filter(const char* name, const wchar_t* displayName, const Kernel3x3& kernel)
         : m_name(name), m_displayName(displayName), m_kernel(kernel)
     {
+        SetKernel(kernel);
+    }
+
+    void Convolution3x3Filter::SetKernel(const Kernel3x3& kernel)
+    {
+        m_kernel = kernel;
+        if (m_kernel.divisor <= 0)
+            m_kernel.divisor = 1;
         int sum = 0;
-        for (int k : kernel.k)
+        for (int k : m_kernel.k)
             sum += k;
-        m_normalized = sum == kernel.divisor;
+        m_normalized = sum == m_kernel.divisor;
     }
 
     void Convolution3x3Filter::Prepare(const ImageView& src, const Rect& roi)
@@ -160,6 +170,105 @@ namespace ImageProc
     }
 }
 
+namespace ImageProc
+{
+    // ---------------------------------------------------------------------------
+    // 사용자 정의 커널
+
+    CustomKernelFilter::CustomKernelFilter()
+        : Convolution3x3Filter("custom", L"사용자 정의 커널 (3×3)", Kernels::kIdentity)
+    {
+        const wchar_t* positions[9] = { L"왼쪽 위", L"위", L"오른쪽 위", L"왼쪽", L"가운데", L"오른쪽",
+                                        L"왼쪽 아래", L"아래", L"오른쪽 아래" };
+        for (int i = 0; i < 9; ++i)
+        {
+            AddParam(ParamSpec{ "k" + std::to_string(i + 1), std::wstring(L"계수 ") + positions[i], -32, 32,
+                                Kernels::kIdentity.k[i] });
+        }
+        AddParam(ParamSpec{ "div", L"나눗수 (0 = 자동)", 0, 1024, 0 });
+        AddParam(ParamSpec{ "offset", L"오프셋", -255, 255, 0 });
+    }
+
+    Kernel3x3 CustomKernelFilter::BuildKernel() const
+    {
+        Kernel3x3 kernel{};
+        int sum = 0;
+        for (size_t i = 0; i < 9; ++i)
+        {
+            kernel.k[i] = Value(i);
+            sum += kernel.k[i];
+        }
+        const int divisor = Value(9);
+        kernel.divisor = divisor > 0 ? divisor : (sum > 0 ? sum : 1);
+        kernel.offset = Value(10);
+        return kernel;
+    }
+
+    void CustomKernelFilter::Prepare(const ImageView& src, const Rect& roi)
+    {
+        SetKernel(BuildKernel());
+        Convolution3x3Filter::Prepare(src, roi);
+    }
+
+    std::string CustomKernelFilter::AutoInfo() const
+    {
+        return Value(9) == 0 ? "div=" + std::to_string(BuildKernel().divisor) : std::string();
+    }
+
+    // ---------------------------------------------------------------------------
+    // 에지 검출
+
+    const char* EdgeFilter::Name() const
+    {
+        return m_kind == Kind::Sobel ? "sobel" : "laplacian";
+    }
+
+    std::wstring EdgeFilter::DisplayName() const
+    {
+        return m_kind == Kind::Sobel ? L"에지 검출 (Sobel)" : L"에지 검출 (Laplacian)";
+    }
+
+    void EdgeFilter::ApplyRows(const ImageView& src, const ImageView& dst, const Rect& roi,
+                               int rowBegin, int rowEnd) const
+    {
+        const int width = src.width;
+        for (int y = rowBegin; y < rowEnd; ++y)
+        {
+            const uint32_t* a = src.Row((std::max)(0, y - 1));
+            const uint32_t* m = src.Row(y);
+            const uint32_t* b = src.Row((std::min)(src.height - 1, y + 1));
+            uint32_t* out = dst.Row(y);
+            ForEachX(width, roi.x, roi.x + roi.width, [&](int x, int xl, int xr) {
+                const uint32_t center = m[x];
+                if (IsFullyTransparent(center))
+                {
+                    out[x] = center;
+                    return;
+                }
+                const uint32_t p[9] = { a[xl], a[x], a[xr], m[xl], center, m[xr], b[xl], b[x], b[xr] };
+                int l[9];
+                const int lc = Luma(center);
+                for (int i = 0; i < 9; ++i)
+                    l[i] = IsFullyTransparent(p[i]) ? lc : Luma(p[i]);
+
+                int value;
+                if (m_kind == Kind::Sobel)
+                {
+                    const int gx = (l[2] + 2 * l[5] + l[8]) - (l[0] + 2 * l[3] + l[6]);
+                    const int gy = (l[6] + 2 * l[7] + l[8]) - (l[0] + 2 * l[1] + l[2]);
+                    value = static_cast<int>(std::lround(std::sqrt(static_cast<double>(gx * gx + gy * gy))));
+                }
+                else
+                {
+                    value = std::abs(4 * l[4] - (l[1] + l[3] + l[5] + l[7]));
+                }
+                const uint32_t v = Clamp255(value);
+                out[x] = (center & 0xFF000000u) | (v << 16) | (v << 8) | v;
+            });
+        }
+    }
+}
+
 // [비전] ▶ 필터 (3×3) 하위 메뉴
 REGISTER_FILTER(100, L"필터 (3×3)", [] {
     return std::make_unique<ImageProc::Convolution3x3Filter>("blur", L"흐리게 (Box 3×3)", ImageProc::Kernels::kBoxBlur);
@@ -170,3 +279,6 @@ REGISTER_FILTER(110, L"필터 (3×3)", [] {
 REGISTER_FILTER(120, L"필터 (3×3)", [] {
     return std::make_unique<ImageProc::Convolution3x3Filter>("sharpen", L"선명하게 (Sharpen 3×3)", ImageProc::Kernels::kSharpen);
 })
+REGISTER_FILTER(130, L"필터 (3×3)", [] { return std::make_unique<ImageProc::EdgeFilter>(ImageProc::EdgeFilter::Kind::Sobel); })
+REGISTER_FILTER(140, L"필터 (3×3)", [] { return std::make_unique<ImageProc::EdgeFilter>(ImageProc::EdgeFilter::Kind::Laplacian); })
+REGISTER_FILTER(150, L"필터 (3×3)", [] { return std::make_unique<ImageProc::CustomKernelFilter>(); })

@@ -1,6 +1,8 @@
 #include "ImageProc/Histogram.h"
 #include "ImageProc/Filter.h"
 
+#include <cmath>
+
 namespace ImageProc
 {
     Histogram ComputeHistogram(const ImageView& view, const Rect& roi)
@@ -23,6 +25,43 @@ namespace ImageProc
             }
         }
         return h;
+    }
+
+    HistogramStats ComputeStats(const Bins& bins)
+    {
+        HistogramStats stats;
+        double sum = 0;
+        double sumSq = 0;
+        for (int i = 0; i < 256; ++i)
+        {
+            stats.count += bins[i];
+            sum += static_cast<double>(i) * static_cast<double>(bins[i]);
+            sumSq += static_cast<double>(i) * i * static_cast<double>(bins[i]);
+        }
+        if (stats.count == 0)
+            return stats;
+
+        const double n = static_cast<double>(stats.count);
+        stats.mean = sum / n;
+        stats.stddev = std::sqrt((std::max)(0.0, sumSq / n - stats.mean * stats.mean));
+        stats.min = 0;
+        while (bins[stats.min] == 0)
+            ++stats.min;
+        stats.max = 255;
+        while (bins[stats.max] == 0)
+            --stats.max;
+        const uint64_t half = (stats.count + 1) / 2;
+        uint64_t cumulative = 0;
+        for (int i = 0; i < 256; ++i)
+        {
+            cumulative += bins[i];
+            if (cumulative >= half)
+            {
+                stats.median = i;
+                break;
+            }
+        }
+        return stats;
     }
 
     int OtsuThreshold(const Bins& bins)

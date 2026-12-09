@@ -42,9 +42,18 @@ BEGIN_MESSAGE_MAP(CFilterDlg, CDialog)
     ON_BN_CLICKED(IDC_FILTER_PREVIEW, &CFilterDlg::OnPreviewToggled)
 END_MESSAGE_MAP()
 
-CFilterDlg::CFilterDlg(ImageProc::FilterBase& filter, CFilterSession& session, const CString& targetText, CWnd* parent)
+CFilterDlg::CFilterDlg(ImageProc::FilterBase& filter, CFilterSession* session, const CString& targetText, CWnd* parent)
     : CDialog(IDD_FILTER, parent), m_filter(filter), m_session(session), m_targetText(targetText)
 {
+    for (size_t i = 0; i < filter.Params().size(); ++i)
+        m_initialValues.push_back(filter.Value(i));
+}
+
+void CFilterDlg::OnCancel()
+{
+    for (size_t i = 0; i < m_initialValues.size(); ++i)
+        m_filter.SetValue(i, m_initialValues[i]);
+    CDialog::OnCancel();
 }
 
 BOOL CFilterDlg::OnInitDialog()
@@ -54,6 +63,8 @@ BOOL CFilterDlg::OnInitDialog()
 
     CreateRows();
     CheckDlgButton(IDC_FILTER_PREVIEW, g_previewEnabled ? BST_CHECKED : BST_UNCHECKED);
+    if (m_session == nullptr)
+        GetDlgItem(IDC_FILTER_PREVIEW)->ShowWindow(SW_HIDE);
     SyncControls();
     RunPreview();
 
@@ -81,6 +92,8 @@ void CFilterDlg::CreateRows()
 
     int y = kMargin;
     const std::vector<ImageProc::ParamSpec>& specs = m_filter.Params();
+    // 파라미터가 많으면(사용자 정의 커널 11개) 행 간격을 줄여 화면에 들어가게 한다.
+    const int valueRowHeight = specs.size() > 6 ? 16 : kValueRowHeight;
     for (size_t i = 0; i < specs.size(); ++i)
     {
         const ImageProc::ParamSpec& spec = specs[i];
@@ -107,7 +120,7 @@ void CFilterDlg::CreateRows()
             row.slider = std::make_unique<CSliderCtrl>();
             row.slider->Create(WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBS_HORZ | TBS_NOTICKS,
                                toPixels(sliderX, y, sliderWidth, 14), this, baseId + 1);
-            row.slider->SetRange(spec.minValue, spec.maxValue);
+            row.slider->SetRange(spec.minValue, spec.maxValue, TRUE); // 다시 그리지 않으면 0이 왼쪽 끝에 그려진 채로 남는다
             row.slider->SetPageSize((std::max)(1, (spec.maxValue - spec.minValue) / 20));
 
             row.edit = std::make_unique<CEdit>();
@@ -115,7 +128,7 @@ void CFilterDlg::CreateRows()
                                toPixels(kMargin + contentWidth - kEditWidth, y + 1, kEditWidth, 12), this, baseId + 2);
             row.edit->SetFont(font);
             row.edit->SetLimitText(6);
-            y += kValueRowHeight;
+            y += valueRowHeight;
         }
         m_rows.push_back(std::move(row));
     }
@@ -218,13 +231,20 @@ void CFilterDlg::OnValueChanged(size_t rowIndex, int value)
 void CFilterDlg::RunPreview()
 {
     CString info;
+    if (m_session == nullptr)
+    {
+        SetDlgItemText(IDC_FILTER_INFO, m_targetText);
+        return;
+    }
     if (PreviewEnabled())
     {
         CWaitCursor wait;
         double ms = 0;
         try
         {
-            ms = m_session.Apply();
+            ImageProc::FilterBase& filter = m_filter;
+            ms = m_session->Apply([&filter](const ImageProc::ImageView& src, const ImageProc::ImageView& dst,
+                                            const ImageProc::Rect& roi) { ImageProc::ApplyFilter(filter, src, dst, roi); });
         }
         catch (const std::bad_alloc&)
         {
@@ -236,10 +256,12 @@ void CFilterDlg::RunPreview()
         if (!autoInfo.empty())
             info += L" · " + CString(CA2W(autoInfo.c_str(), CP_UTF8));
         SyncControls(); // 자동 값(Otsu T) 갱신
+        if (onPreview)
+            onPreview(m_filter);
     }
     else
     {
-        m_session.Restore();
+        m_session->Restore();
         info.Format(L"%s · 미리보기 꺼짐 (확인을 누르면 적용)", m_targetText.GetString());
     }
     SetDlgItemText(IDC_FILTER_INFO, info);

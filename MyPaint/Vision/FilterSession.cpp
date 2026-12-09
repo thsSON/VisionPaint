@@ -9,8 +9,8 @@
 #define new DEBUG_NEW
 #endif
 
-CFilterSession::CFilterSession(CPaintDocument& document, CCanvasView& canvas, ImageProc::FilterBase& filter)
-    : m_document(document), m_canvas(canvas), m_filter(filter)
+CFilterSession::CFilterSession(CPaintDocument& document, CCanvasView& canvas)
+    : m_document(document), m_canvas(canvas)
 {
 }
 
@@ -29,7 +29,7 @@ ImageProc::ImageView CFilterSession::TargetView() const
     return ImageProc::SubView(canvas, ImageProc::Rect{ m_area.left, m_area.top, m_area.Width(), m_area.Height() });
 }
 
-bool CFilterSession::Begin()
+bool CFilterSession::Begin(int margin)
 {
     const CDib& canvas = m_document.Canvas();
     if (!canvas.IsValid())
@@ -54,7 +54,6 @@ bool CFilterSession::Begin()
             m_mode = Mode::Region;
         }
         // 이웃을 읽는 필터는 ROI 바깥 margin만큼도 원본이 필요하다.
-        const int margin = m_filter.Margin();
         m_area = m_roiCanvas;
         m_area.InflateRect(margin, margin);
         m_area.IntersectRect(&m_area, canvas.Bounds());
@@ -75,10 +74,10 @@ bool CFilterSession::Begin()
     return true;
 }
 
-double CFilterSession::Apply()
+double CFilterSession::Apply(const Operation& operation)
 {
     const auto start = std::chrono::steady_clock::now();
-    ImageProc::ApplyFilter(m_filter, m_original.View(), TargetView(), m_roi);
+    operation(m_original.View(), TargetView(), m_roi);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     m_changed = true;
     Redraw();
@@ -102,6 +101,33 @@ bool CFilterSession::Commit()
     if (m_mode == Mode::Floating || !m_changed)
         return false;
     return m_document.CommitEdit(m_roiCanvas);
+}
+
+CString CFilterSession::TargetText() const
+{
+    CString text;
+    text.Format(OnSelection() ? L"%d × %dpx, 선택 영역" : L"%d × %dpx", m_roi.width, m_roi.height);
+    return text;
+}
+
+CString CFilterSession::LogTarget() const
+{
+    const CDib& canvas = m_document.Canvas();
+    CString text;
+    switch (m_mode)
+    {
+    case Mode::Floating:
+        text.Format(L"%dx%d floating %dx%d", canvas.Width(), canvas.Height(), m_roi.width, m_roi.height);
+        break;
+    case Mode::Region:
+        text.Format(L"%dx%d ROI(%d,%d,%d,%d)", canvas.Width(), canvas.Height(), m_roiCanvas.left, m_roiCanvas.top,
+                    m_roiCanvas.Width(), m_roiCanvas.Height());
+        break;
+    default:
+        text.Format(L"%dx%d", canvas.Width(), canvas.Height());
+        break;
+    }
+    return text;
 }
 
 void CFilterSession::Redraw()

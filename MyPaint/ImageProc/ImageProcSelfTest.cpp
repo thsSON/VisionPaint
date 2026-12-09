@@ -3,6 +3,9 @@
 #include "ImageProc/FilterRegistry.h"
 #include "ImageProc/Geometry.h"
 #include "ImageProc/Histogram.h"
+#include "ImageProc/Pipeline.h"
+
+#include <cmath>
 #include "ImageProc/PointFilters.h"
 
 namespace ImageProc
@@ -288,6 +291,99 @@ namespace ImageProc
             }
         }
 
+        void TestEdgesAndCustom(Checker& check)
+        {
+            // 단색이면 에지가 없다 (경계 포함)
+            Image solid(5, 4, 0x00808080u);
+            EdgeFilter sobel(EdgeFilter::Kind::Sobel);
+            EdgeFilter laplacian(EdgeFilter::Kind::Laplacian);
+            check.Expect(Filtered(sobel, solid) == Image(5, 4, 0), "Sobel solid = 0");
+            check.Expect(Filtered(laplacian, solid) == Image(5, 4, 0), "Laplacian solid = 0");
+
+            // 세로 경계(왼쪽 0, 오른쪽 100): Sobel Gx = 4·100 → 400 → 255, 경계에서 먼 곳은 0
+            Image step(6, 3, 0);
+            for (int y = 0; y < 3; ++y)
+                for (int x = 3; x < 6; ++x)
+                    step.View().Row(y)[x] = Gray(100);
+            Image edges = Filtered(sobel, step);
+            check.Expect(At(edges, 2, 1) == Gray(255) && At(edges, 3, 1) == Gray(255) && At(edges, 0, 1) == 0
+                             && At(edges, 5, 1) == 0,
+                         "Sobel vertical edge");
+            Image lap = Filtered(laplacian, step);
+            check.Expect(At(lap, 2, 1) == Gray(100) && At(lap, 3, 1) == Gray(100) && At(lap, 0, 1) == 0,
+                         "Laplacian vertical edge");
+
+            // 사용자 정의 커널: 기본값은 항등, 가우시안 계수를 넣으면 가우시안과 같다 (나눗수 자동 = 16)
+            Image pattern = MakePattern(7, 5);
+            CustomKernelFilter custom;
+            check.Expect(Filtered(custom, pattern) == pattern, "Custom kernel default = identity");
+            std::string error;
+            check.Expect(custom.SetParams({ "1", "2", "1", "2", "4", "2", "1", "2", "1" }, error), "Custom kernel params");
+            Convolution3x3Filter gauss("gaussian", L"gaussian", Kernels::kGaussian);
+            check.Expect(Filtered(custom, pattern) == Filtered(gauss, pattern), "Custom kernel = Gaussian");
+            check.Expect(custom.AutoInfo() == "div=16", "Custom kernel auto divisor");
+        }
+
+        void TestPipeline(Checker& check)
+        {
+            std::string error;
+            Pipeline pipeline;
+            check.Expect(pipeline.Parse(" Grayscale , GAUSSIAN,threshold : otsu ", error) && pipeline.Steps().size() == 3,
+                         "Recipe parse (spaces, case)");
+            check.Expect(pipeline.ToRecipe() == "grayscale, gaussian, threshold:otsu", "Recipe to string");
+
+            // 파이프라인 결과 = 하나씩 순서대로 적용한 결과 (ROI 포함)
+            Image pattern = MakePattern(9, 7);
+            const Rect roi{ 1, 2, 6, 4 };
+            Pipeline three;
+            check.Expect(three.Parse("sharpen, gaussian:, brightness:b=10:c=150", error) == false,
+                         "Recipe rejects empty param");
+            check.Expect(three.Parse("sharpen, gaussian, brightness:b=10:c=150, blur", error), "Recipe parse 4 steps");
+            Image piped = pattern;
+            three.Run(pattern.View(), piped.View(), roi);
+
+            Image manual = pattern;
+            for (const char* name : { "sharpen", "gaussian", "brightness", "blur" })
+            {
+                std::unique_ptr<FilterBase> f = FilterRegistry::Instance().Create(name);
+                if (std::string(name) == "brightness")
+                    f->SetParams({ "b=10", "c=150" }, error);
+                Image next = manual;
+                ApplyFilter(*f, manual.View(), next.View(), roi);
+                manual = next;
+            }
+            check.Expect(piped == manual, "Pipeline = sequential application (ROI)");
+
+            const std::vector<Pipeline::StepResult> results = pipeline.Run(pattern.View(), piped.View(), roi);
+            check.Expect(results.size() == 3 && !results[2].autoInfo.empty(), "Pipeline step results");
+
+            // 오류: 어느 단계가 왜 틀렸는지, 실패하면 기존 단계 유지
+            Pipeline keep;
+            keep.Parse("grayscale", error);
+            check.Expect(!keep.Parse("grayscale, blurr", error) && error.find("2") != std::string::npos
+                             && error.find("blurr") != std::string::npos && keep.Steps().size() == 1,
+                         "Recipe unknown filter error keeps steps");
+            check.Expect(!keep.Parse("threshold:300", error), "Recipe bad param");
+            check.Expect(!keep.Parse("grayscale,,blur", error), "Recipe empty step");
+            check.Expect(keep.Parse("", error) && keep.Empty(), "Recipe empty = no steps");
+            Image copy = pattern;
+            keep.Run(pattern.View(), copy.View(), roi);
+            check.Expect(copy == pattern, "Empty pipeline copies");
+        }
+
+        void TestStats(Checker& check)
+        {
+            Bins bins{};
+            bins[10] = 1;
+            bins[20] = 2;
+            bins[30] = 1;
+            const HistogramStats s = ComputeStats(bins);
+            check.Expect(s.count == 4 && s.min == 10 && s.max == 30 && s.median == 20 && std::abs(s.mean - 20) < 1e-9
+                             && std::abs(s.stddev - std::sqrt(50.0)) < 1e-9,
+                         "Histogram stats");
+            check.Expect(ComputeStats(Bins{}).count == 0, "Histogram stats empty");
+        }
+
         void TestRegistryAndParams(Checker& check)
         {
             const FilterRegistry& registry = FilterRegistry::Instance();
@@ -414,6 +510,9 @@ namespace ImageProc
         TestConvolution(check);
         TestRoiAndHistogram(check);
         TestRegistryAndParams(check);
+        TestEdgesAndCustom(check);
+        TestPipeline(check);
+        TestStats(check);
 
         return check.Failures();
     }
