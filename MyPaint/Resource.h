@@ -1,5 +1,6 @@
 //{{NO_DEPENDENCIES}}
 #define IDD_MYPAINT_DIALOG       102
+#define IDR_MAINFRAME            128
 #define IDR_MAINMENU             130
 #define IDR_ACCEL                131
 #define IDD_RESIZE               132

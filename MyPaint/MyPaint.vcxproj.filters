@@ -72,6 +72,7 @@
     <ClInclude Include="Vision\BenchmarkDlg.h"><Filter>Vision</Filter></ClInclude>
     <ClInclude Include="Vision\VisionSettings.h"><Filter>Vision</Filter></ClInclude>
     <ClInclude Include="Infra\Logger.h"><Filter>Infra</Filter></ClInclude>
+    <ClInclude Include="Infra\CommandLineRunner.h"><Filter>Infra</Filter></ClInclude>
     <ClInclude Include="Utils\FloodFill.h"><Filter>Utils</Filter></ClInclude>
     <ClInclude Include="Utils\ImageIO.h"><Filter>Utils</Filter></ClInclude>
   </ItemGroup>
@@ -112,11 +113,13 @@
     <ClCompile Include="Vision\PipelineDlg.cpp"><Filter>Vision</Filter></ClCompile>
     <ClCompile Include="Vision\BenchmarkDlg.cpp"><Filter>Vision</Filter></ClCompile>
     <ClCompile Include="Infra\Logger.cpp"><Filter>Infra</Filter></ClCompile>
+    <ClCompile Include="Infra\CommandLineRunner.cpp"><Filter>Infra</Filter></ClCompile>
     <ClCompile Include="Utils\FloodFill.cpp"><Filter>Utils</Filter></ClCompile>
     <ClCompile Include="Utils\ImageIO.cpp"><Filter>Utils</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="MyPaint.rc"><Filter>Resources</Filter></ResourceCompile>
+    <Image Include="res\MyPaint.ico"><Filter>Resources</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="res\MyPaint.rc2"><Filter>Resources</Filter></None>

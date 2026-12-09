@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "MyPaint.h"
 #include "MyPaintDlg.h"
+#include "Infra/CommandLineRunner.h"
 
 #include <gdiplus.h>
 
@@ -39,6 +40,13 @@ BOOL CMyPaintApp::InitInstance()
         return FALSE;
     }
 
+    // 명령줄 일괄 처리: 창을 띄우지 않고 레시피를 적용한 뒤 종료한다.
+    if (CommandLineRunner::IsCommandLineMode(__argc, __wargv))
+    {
+        m_exitCode = CommandLineRunner::Run(__argc, __wargv);
+        return FALSE; // ExitInstance의 반환값이 프로세스 종료 코드가 된다
+    }
+
 #ifdef _DEBUG
     // Debug 빌드: 이미지 처리 엔진 자체 검증. 실패하면 항목을 보여 준다.
     {
@@ -74,5 +82,6 @@ int CMyPaintApp::ExitInstance()
         Gdiplus::GdiplusShutdown(m_gdiplusToken);
         m_gdiplusToken = 0;
     }
-    return CWinApp::ExitInstance();
+    const int code = CWinApp::ExitInstance();
+    return m_exitCode != 0 ? m_exitCode : code;
 }

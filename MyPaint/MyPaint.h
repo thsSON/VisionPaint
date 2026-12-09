@@ -18,6 +18,7 @@ public:
 
 private:
     ULONG_PTR m_gdiplusToken = 0;
+    int m_exitCode = 0; // 명령줄 일괄 처리의 종료 코드
 };
 
 extern CMyPaintApp theApp;

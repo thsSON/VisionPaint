@@ -130,6 +130,7 @@
     <ClInclude Include="Vision\BenchmarkDlg.h" />
     <ClInclude Include="Vision\VisionSettings.h" />
     <ClInclude Include="Infra\Logger.h" />
+    <ClInclude Include="Infra\CommandLineRunner.h" />
     <ClInclude Include="UI\ResizeDlg.h" />
     <ClInclude Include="MyPaintDlg.h" />
     <ClInclude Include="framework.h" />
@@ -193,6 +194,7 @@
     <ClCompile Include="Vision\PipelineDlg.cpp" />
     <ClCompile Include="Vision\BenchmarkDlg.cpp" />
     <ClCompile Include="Infra\Logger.cpp" />
+    <ClCompile Include="Infra\CommandLineRunner.cpp" />
     <ClCompile Include="UI\ResizeDlg.cpp" />
     <ClCompile Include="MyPaintDlg.cpp" />
     <ClCompile Include="Core\CommandHistory.cpp" />
@@ -221,6 +223,7 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="MyPaint.rc" />
+    <Image Include="res\MyPaint.ico" />
   </ItemGroup>
   <ItemGroup>
     <None Include="res\MyPaint.rc2" />

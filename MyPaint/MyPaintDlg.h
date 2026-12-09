@@ -101,7 +101,8 @@ private:
     bool SaveDocument(bool askPath);
     void ShowError(const CString& message);
 
-    HICON m_hIcon = nullptr;
+    HICON m_hIcon = nullptr;      // 큰 아이콘 (LoadImage로 읽은 공유 리소스, 해제하지 않음)
+    HICON m_hSmallIcon = nullptr;
     HACCEL m_hAccel = nullptr;
 
     CPaintDocument m_document;
