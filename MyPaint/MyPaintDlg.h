@@ -6,6 +6,8 @@
 #include "UI/ToolPanel.h"
 
 #include <array>
+#include <map>
+#include <string>
 
 class CMyPaintDlg : public CDialog
 {
@@ -55,6 +57,7 @@ protected:
     afx_msg void OnImageRotate180();
     afx_msg void OnImageFlipHorizontal();
     afx_msg void OnImageFlipVertical();
+    afx_msg void OnVisionFilter(UINT id);
 
     DECLARE_MESSAGE_MAP()
 
@@ -82,6 +85,8 @@ private:
     void UpdateCanvasSizeStatus();
     void UpdateZoomStatus();
     void ResizeCanvasTo(CSize size);
+    // [비전] 메뉴를 필터 등록부에서 만든다. (필터를 추가해도 이 코드는 바뀌지 않는다)
+    void BuildVisionMenu();
 
     // 저장하지 않은 변경이 있으면 저장 여부를 묻는다. 계속 진행해도 되면 true.
     bool ConfirmDiscardChanges();
@@ -100,4 +105,6 @@ private:
     CToolPanel m_toolPanel;
     CCanvasView m_canvas;
     CStatusBarCtrl m_statusBar;
+    // 필터별 마지막 파라미터 (다음에 열 때 그대로)
+    std::map<std::string, std::vector<int>> m_filterParams;
 };

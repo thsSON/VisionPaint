@@ -116,6 +116,13 @@
     <ClInclude Include="ImageProc\Geometry.h" />
     <ClInclude Include="ImageProc\ImageProcSelfTest.h" />
     <ClInclude Include="ImageProc\ImageView.h" />
+    <ClInclude Include="ImageProc\Filter.h" />
+    <ClInclude Include="ImageProc\FilterRegistry.h" />
+    <ClInclude Include="ImageProc\Histogram.h" />
+    <ClInclude Include="ImageProc\PointFilters.h" />
+    <ClInclude Include="ImageProc\Convolution.h" />
+    <ClInclude Include="Vision\FilterDlg.h" />
+    <ClInclude Include="Vision\FilterSession.h" />
     <ClInclude Include="UI\ResizeDlg.h" />
     <ClInclude Include="MyPaintDlg.h" />
     <ClInclude Include="framework.h" />
@@ -152,6 +159,23 @@
     <ClCompile Include="ImageProc\ImageProcSelfTest.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="ImageProc\Filter.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="ImageProc\FilterRegistry.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="ImageProc\Histogram.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="ImageProc\PointFilters.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="ImageProc\Convolution.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Vision\FilterDlg.cpp" />
+    <ClCompile Include="Vision\FilterSession.cpp" />
     <ClCompile Include="UI\ResizeDlg.cpp" />
     <ClCompile Include="MyPaintDlg.cpp" />
     <ClCompile Include="Core\CommandHistory.cpp" />

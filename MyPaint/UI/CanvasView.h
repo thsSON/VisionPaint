@@ -52,6 +52,8 @@ public:
     void PasteFloating(ImageProc::Image&& image, CPoint topLeft);
     // 선택 영역의 상태가 바뀐 뒤 호출한다. 이전과 지금 선택 영역 부분을 다시 그린다.
     void NotifySelectionChanged();
+    // 캔버스의 rect 부분을 다시 그린다. (캔버스 픽셀을 직접 바꾼 뒤)
+    void RedrawCanvasRect(const CRect& canvasRect) { InvalidateCanvasRect(canvasRect); }
 
     // 줌 (1.0 = 100%)
     double Zoom() const { return m_zoom; }

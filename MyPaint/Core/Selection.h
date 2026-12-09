@@ -23,6 +23,8 @@ public:
     // 캔버스 좌표. 떠 있는 이미지는 캔버스 밖으로 일부 나갈 수 있다.
     const CRect& Rect() const { return m_rect; }
     const ImageProc::Image& Floating() const { return m_floating; }
+    // 떠 있는 이미지의 픽셀을 직접 바꿀 때 (비전 필터). 크기는 바꿀 수 없다.
+    ImageProc::ImageView FloatingView() { return m_floating.View(); }
 
     void SetRect(const CRect& rect);
     bool Lift(CPaintDocument& document);

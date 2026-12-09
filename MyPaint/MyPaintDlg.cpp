@@ -1,7 +1,10 @@
 ﻿#include "pch.h"
 #include "MyPaint.h"
 #include "MyPaintDlg.h"
+#include "ImageProc/FilterRegistry.h"
 #include "ImageProc/Geometry.h"
+#include "Vision/FilterDlg.h"
+#include "Vision/FilterSession.h"
 #include "UI/ResizeDlg.h"
 #include "Utils/Clipboard.h"
 #include "Utils/ImageIO.h"
@@ -60,6 +63,7 @@ BEGIN_MESSAGE_MAP(CMyPaintDlg, CDialog)
     ON_COMMAND(ID_IMAGE_ROTATE_180, &CMyPaintDlg::OnImageRotate180)
     ON_COMMAND(ID_IMAGE_FLIP_HORIZONTAL, &CMyPaintDlg::OnImageFlipHorizontal)
     ON_COMMAND(ID_IMAGE_FLIP_VERTICAL, &CMyPaintDlg::OnImageFlipVertical)
+    ON_COMMAND_RANGE(ID_VISION_FILTER_FIRST, ID_VISION_FILTER_LAST, &CMyPaintDlg::OnVisionFilter)
 END_MESSAGE_MAP()
 
 CMyPaintDlg::CMyPaintDlg(CWnd* pParent) : CDialog(IDD_MYPAINT_DIALOG, pParent)
@@ -80,6 +84,7 @@ BOOL CMyPaintDlg::OnInitDialog()
     SetIcon(m_hIcon, FALSE);
 
     m_hAccel = ::LoadAccelerators(AfxGetResourceHandle(), MAKEINTRESOURCE(IDR_ACCEL));
+    BuildVisionMenu();
 
     if (!m_document.New(kDefaultCanvasWidth, kDefaultCanvasHeight))
         ShowError(L"캔버스를 만들지 못했습니다.");
@@ -201,7 +206,7 @@ void CMyPaintDlg::RecalcLayout()
     // 상태 표시줄은 WM_SIZE를 받으면 스스로 부모 창 아래쪽에 붙는다.
     m_statusBar.SendMessage(WM_SIZE);
 
-    int parts[kStatusPartCount] = { Scale(130), Scale(130 + 210), Scale(130 + 210 + 130), Scale(130 + 210 + 130 + 70), -1 };
+    int parts[kStatusPartCount] = { Scale(130), Scale(130 + 260), Scale(130 + 260 + 130), Scale(130 + 260 + 130 + 70), -1 };
     m_statusBar.SetParts(kStatusPartCount, parts);
 
     CRect client;
@@ -688,9 +693,11 @@ void CMyPaintDlg::UpdateCursorStatus(bool inside, CPoint canvasPt)
         if (alpha == 0)
             value = L"투명";
         else if (alpha == 255)
-            value.Format(L"R %u  G %u  B %u", (p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF);
+            value.Format(L"R %u  G %u  B %u  Gray %u", (p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF,
+                         static_cast<unsigned>(ImageProc::Luma(p)));
         else
-            value.Format(L"R %u  G %u  B %u  A %u", (p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF, alpha);
+            value.Format(L"R %u  G %u  B %u  A %u  Gray %u", (p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF, alpha,
+                         static_cast<unsigned>(ImageProc::Luma(p)));
     }
     m_statusBar.SetText(position, kStatusCursor, 0);
     m_statusBar.SetText(value, kStatusPixel, 0);
@@ -749,4 +756,110 @@ void CMyPaintDlg::UpdateCanvasSizeStatus()
 void CMyPaintDlg::ShowError(const CString& message)
 {
     MessageBox(message, L"MyPaint", MB_OK | MB_ICONERROR);
+}
+
+// ---------------------------------------------------------------------------
+// 비전 (나만의 기능)
+// ---------------------------------------------------------------------------
+
+void CMyPaintDlg::BuildVisionMenu()
+{
+    CMenu* menuBar = GetMenu();
+    if (menuBar == nullptr)
+        return;
+
+    CMenu vision;
+    vision.CreatePopupMenu();
+    std::map<std::wstring, HMENU> submenus; // 분류 이름 → 하위 메뉴
+    const std::vector<ImageProc::FilterInfo>& filters = ImageProc::FilterRegistry::Instance().Filters();
+    for (size_t i = 0; i < filters.size(); ++i)
+    {
+        const ImageProc::FilterInfo& info = filters[i];
+        const UINT id = ID_VISION_FILTER_FIRST + static_cast<UINT>(i);
+        if (id > ID_VISION_FILTER_LAST)
+            break;
+        // 파라미터가 있는 필터는 대화 상자가 열린다는 뜻으로 "..."을 붙인다.
+        const CString text = CString(info.displayName.c_str()) + (info.hasParams ? L"..." : L"");
+        if (info.category.empty())
+        {
+            vision.AppendMenu(MF_STRING, id, text);
+            continue;
+        }
+        auto it = submenus.find(info.category);
+        if (it == submenus.end())
+        {
+            CMenu sub;
+            sub.CreatePopupMenu();
+            if (vision.GetMenuItemCount() > 0)
+                vision.AppendMenu(MF_SEPARATOR);
+            vision.AppendMenu(MF_POPUP, reinterpret_cast<UINT_PTR>(sub.m_hMenu), info.category.c_str());
+            it = submenus.emplace(info.category, sub.Detach()).first;
+        }
+        ::AppendMenu(it->second, MF_STRING, id, text);
+    }
+    menuBar->AppendMenu(MF_POPUP, reinterpret_cast<UINT_PTR>(vision.Detach()), L"비전(&R)");
+    DrawMenuBar();
+}
+
+void CMyPaintDlg::OnVisionFilter(UINT id)
+{
+    if (m_canvas.IsStroking() || !m_document.Canvas().IsValid())
+        return;
+    const std::vector<ImageProc::FilterInfo>& filters = ImageProc::FilterRegistry::Instance().Filters();
+    const size_t index = id - ID_VISION_FILTER_FIRST;
+    if (index >= filters.size())
+        return;
+    const ImageProc::FilterInfo& info = filters[index];
+
+    // 글 상자는 확정한다. 선택 영역은 그대로 두고 ROI로 쓴다.
+    if (m_canvas.CommitText())
+        OnCanvasEdited();
+
+    std::unique_ptr<ImageProc::FilterBase> filter = info.create();
+    const auto saved = m_filterParams.find(info.name);
+    if (saved != m_filterParams.end())
+    {
+        for (size_t i = 0; i < saved->second.size() && i < filter->Params().size(); ++i)
+            filter->SetValue(i, saved->second[i]);
+    }
+
+    CFilterSession session(m_document, m_canvas, *filter);
+    if (!session.Begin())
+    {
+        ShowError(CString(info.displayName.c_str()) + L": 적용할 영역이 없거나 메모리가 부족합니다.");
+        return;
+    }
+    const CSize size = session.TargetSize();
+    CString target;
+    target.Format(session.OnSelection() ? L"%d × %dpx, 선택 영역" : L"%d × %dpx", size.cx, size.cy);
+
+    if (info.hasParams)
+    {
+        CFilterDlg dialog(*filter, session, target, this);
+        if (dialog.DoModal() != IDOK)
+        {
+            session.Restore();
+            return;
+        }
+        std::vector<int> values;
+        for (size_t i = 0; i < filter->Params().size(); ++i)
+            values.push_back(filter->Value(i));
+        m_filterParams[info.name] = values;
+    }
+
+    // 확정할 때는 미리보기 여부와 관계없이 지금 파라미터로 한 번 더 계산한다. (상태 표시줄의 시간 = 실제 적용 시간)
+    double ms = 0;
+    {
+        CWaitCursor wait;
+        ms = session.Apply();
+    }
+    if (session.Commit())
+        OnCanvasEdited();
+
+    CString message;
+    message.Format(L"%s (%s): %.1f ms", info.displayName.c_str(), target.GetString(), ms);
+    const std::string autoInfo = filter->AutoInfo();
+    if (!autoInfo.empty())
+        message += L" · " + CString(CA2W(autoInfo.c_str(), CP_UTF8));
+    ShowStatusMessage(message);
 }
