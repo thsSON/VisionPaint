@@ -60,7 +60,8 @@ namespace
 
 BEGIN_MESSAGE_MAP(CToolPanel, CWnd)
     ON_WM_CREATE()
-    ON_NOTIFY_EX(TTN_NEEDTEXTW, 0, &CToolPanel::OnToolTipText)
+    // 도구 id(1부터)가 idFrom으로 오므로 범위로 받는다. (ON_NOTIFY_EX는 id가 정확히 같을 때만 불린다)
+    ON_NOTIFY_EX_RANGE(TTN_NEEDTEXTW, 0, 0xFFFF, &CToolPanel::OnToolTipText)
     ON_WM_PAINT()
     ON_WM_ERASEBKGND()
     ON_WM_SIZE()
@@ -221,9 +222,20 @@ void CToolPanel::UpdateToolTips()
     for (size_t i = 0; i < m_items.size(); ++i)
     {
         const ItemKind kind = m_items[i].kind;
-        if (kind == ItemKind::Tool || kind == ItemKind::ShapeIcon || kind == ItemKind::Style || kind == ItemKind::Font
-            || kind == ItemKind::Width)
-            m_toolTip.AddTool(this, LPSTR_TEXTCALLBACK, m_items[i].rect, static_cast<UINT_PTR>(i + 1));
+        if (kind != ItemKind::Tool && kind != ItemKind::ShapeIcon && kind != ItemKind::Style && kind != ItemKind::Font
+            && kind != ItemKind::Width)
+            continue;
+
+        // CToolTipCtrl::AddTool(pWnd, text, rect, id)는 uFlags를 0으로 채워(FillInToolInfo) TTF_SUBCLASS가 빠진다.
+        // 그러면 툴팁이 패널의 마우스 움직임을 받지 못해 뜨지 않으므로 TOOLINFO를 직접 채운다.
+        TOOLINFO ti{};
+        ti.cbSize = sizeof(ti);
+        ti.uFlags = TTF_SUBCLASS;
+        ti.hwnd = m_hWnd;
+        ti.uId = static_cast<UINT_PTR>(i + 1);
+        ti.rect = m_items[i].rect;
+        ti.lpszText = LPSTR_TEXTCALLBACK;
+        m_toolTip.SendMessage(TTM_ADDTOOL, 0, reinterpret_cast<LPARAM>(&ti));
     }
 }
 
@@ -329,7 +341,18 @@ void CToolPanel::ChooseLineWidth(const Item& item)
     ClientToScreen(&pt);
     const int chosen = static_cast<int>(menu.TrackPopupMenu(TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY,
                                                             pt.x, pt.y, this));
-    if (chosen >= 1 && chosen <= _countof(kLineWidths))
+    if (chosen == 0)
+    {
+        // 목록 바깥을 눌러 닫으면 그 클릭(WM_LBUTTONDOWN)은 큐에 남아 다음에 처리된다.
+        // 그 클릭이 두께 버튼 위였다면 목록을 다시 여는 대신 "닫기"로 끝나도록 버린다.
+        // 다른 곳을 누른 클릭은 그대로 두어 원래대로 동작하게 한다. (Esc로 닫으면 남는 클릭이 없다)
+        MSG msg;
+        if (::PeekMessage(&msg, m_hWnd, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_NOREMOVE)
+            && item.rect.PtInRect(CPoint(GET_X_LPARAM(msg.lParam), GET_Y_LPARAM(msg.lParam))))
+            ::PeekMessage(&msg, m_hWnd, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE);
+        return;
+    }
+    if (chosen <= _countof(kLineWidths))
     {
         m_settings->lineWidth = kLineWidths[chosen - 1];
         NotifySettingsChanged();
