@@ -449,7 +449,16 @@ ToolContext CCanvasView::MakeContext()
         [this]() { return CommitText(); },
         [this](const CRect& box) { BeginText(box); },
         [this](const CRect& r) { SetPreviewFrame(r); },
+        m_strokeDragged,
     };
+}
+
+void CCanvasView::TrackStrokeDrag(CPoint clientPt)
+{
+    if (m_strokeDragged)
+        return;
+    m_strokeDragged = std::abs(clientPt.x - m_strokeStart.x) >= ::GetSystemMetrics(SM_CXDRAG) ||
+                      std::abs(clientPt.y - m_strokeStart.y) >= ::GetSystemMetrics(SM_CYDRAG);
 }
 
 void CCanvasView::SetPreviewFrame(const CRect& canvasRect)
@@ -873,6 +882,8 @@ void CCanvasView::BeginStroke(MouseButton button, CPoint clientPt)
     SetCapture();
     m_stroking = true;
     m_strokeButton = button;
+    m_strokeStart = clientPt;
+    m_strokeDragged = false;
     m_strokeDirty.SetRectEmpty();
 
     ToolContext ctx = MakeContext();
@@ -888,6 +899,7 @@ void CCanvasView::EndStroke(CPoint clientPt)
     // OnEnd 안의 콜백(스포이트 → 도구 전환)이 CancelStroke를 부를 수 있기 때문이다.
     m_stroking = false;
 
+    TrackStrokeDrag(clientPt);
     ToolContext ctx = MakeContext();
     m_tool->OnEnd(ctx, ClientToCanvas(clientPt));
     SetPreviewFrame(CRect());
@@ -998,6 +1010,7 @@ void CCanvasView::OnMouseMove(UINT /*nFlags*/, CPoint point)
 
     if (m_stroking)
     {
+        TrackStrokeDrag(point);
         ToolContext ctx = MakeContext();
         m_tool->OnDrag(ctx, canvasPt);
     }

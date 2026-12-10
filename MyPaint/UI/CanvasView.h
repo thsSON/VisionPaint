@@ -139,6 +139,7 @@ private:
     void EndResize(CPoint clientPt, bool apply);
 
     ToolContext MakeContext();
+    void TrackStrokeDrag(CPoint clientPt);
     void InvalidateCanvasRect(const CRect& canvasRect);
     void SetPreviewFrame(const CRect& canvasRect);
 
@@ -159,6 +160,8 @@ private:
 
     bool m_stroking = false;
     MouseButton m_strokeButton = MouseButton::Left;
+    CPoint m_strokeStart;         // 획을 시작한 클라이언트 좌표
+    bool m_strokeDragged = false; // 시작점에서 드래그 거리 이상 움직였는지
     CRect m_strokeDirty; // 이번 획에서 바뀐 캔버스 영역
 
     Handle m_resizeHandle = Handle::None; // 끌고 있는 크기 조절 손잡이
