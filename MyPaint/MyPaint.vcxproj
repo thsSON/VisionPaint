@@ -224,6 +224,7 @@
   <ItemGroup>
     <ResourceCompile Include="MyPaint.rc" />
     <Image Include="res\MyPaint.ico" />
+    <None Include="res\Crosshair.cur" />
   </ItemGroup>
   <ItemGroup>
     <None Include="res\MyPaint.rc2" />

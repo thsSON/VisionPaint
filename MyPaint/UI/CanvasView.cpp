@@ -2,9 +2,11 @@
 #include "UI/CanvasView.h"
 #include "Core/PaintDocument.h"
 #include "Utils/TextRenderer.h"
+#include "Resource.h"
 
 #include <cmath>
 #include <iterator>
+#include <map>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -75,6 +77,34 @@ namespace
                 return *it;
         }
         return zoom; // 이미 최소
+    }
+
+    // 가운데가 빈 십자 커서 (res/Crosshair.cur). 상태 표시줄의 픽셀 값을 보며 맞출 때 그 픽셀이 가려지지 않는다.
+    // 모니터 DPI에 맞는 시스템 커서 크기로 불러 크기별로 보관한다. (LR_SHARED는 크기를 지정할 때 쓸 수 없다)
+    HCURSOR CanvasCrossCursor(UINT dpi)
+    {
+        struct Cache
+        {
+            std::map<int, HCURSOR> cursors;
+            ~Cache()
+            {
+                for (auto& entry : cursors)
+                    ::DestroyCursor(entry.second);
+            }
+        };
+        static Cache cache;
+
+        const int size = ::GetSystemMetricsForDpi(SM_CXCURSOR, dpi);
+        auto it = cache.cursors.find(size);
+        if (it == cache.cursors.end())
+        {
+            HCURSOR cursor = static_cast<HCURSOR>(::LoadImage(AfxGetResourceHandle(), MAKEINTRESOURCE(IDC_CANVAS_CROSS),
+                                                              IMAGE_CURSOR, size, size, LR_DEFAULTCOLOR));
+            if (cursor == nullptr)
+                return ::LoadCursor(nullptr, IDC_CROSS);
+            it = cache.cursors.emplace(size, cursor).first;
+        }
+        return it->second;
     }
 
     void DrawDottedRect(CDC& dc, const CRect& rect)
@@ -1046,8 +1076,9 @@ BOOL CCanvasView::OnSetCursor(CWnd* pWnd, UINT nHitTest, UINT message)
                  && m_selection.Rect().PtInRect(ClientToCanvas(pt)))
             cursor = IDC_SIZEALL;
         else if (m_stroking || CanvasRectInClient().PtInRect(pt))
-            cursor = IDC_CROSS;
-        ::SetCursor(::LoadCursor(nullptr, cursor));
+            cursor = nullptr; // 그리기: 가운데가 빈 십자
+
+        ::SetCursor(cursor != nullptr ? ::LoadCursor(nullptr, cursor) : CanvasCrossCursor(::GetDpiForWindow(m_hWnd)));
         return TRUE;
     }
     return CWnd::OnSetCursor(pWnd, nHitTest, message);

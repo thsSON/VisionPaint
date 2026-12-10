@@ -8,6 +8,7 @@
 #define IDD_HISTOGRAM            134
 #define IDD_PIPELINE             135
 #define IDD_BENCHMARK            136
+#define IDC_CANVAS_CROSS         137
 #define IDC_CANVAS               1000
 #define IDC_STATUSBAR            1001
 #define IDC_TOOLPANEL            1002
@@ -70,7 +71,7 @@
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        137
+#define _APS_NEXT_RESOURCE_VALUE        138
 #define _APS_NEXT_COMMAND_VALUE         32905
 #define _APS_NEXT_CONTROL_VALUE         1038
 #define _APS_NEXT_SYMED_VALUE           101
