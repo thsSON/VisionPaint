@@ -4,6 +4,7 @@
 #include "Utils/TextRenderer.h"
 
 #include <cmath>
+#include <iterator>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -23,6 +24,9 @@ namespace
     constexpr double kMaxZoom = 16.0;
     // 휠 한 칸(WHEEL_DELTA)에 곱하는 배율. 현재 배율에 곱하므로 확대할수록 변화량도 커진다.
     constexpr double kZoomStep = 1.1;
+    // 키보드(Ctrl + +/-)와 메뉴의 확대/축소 단계. 휠로 kMinZoom까지 줄인 상태에서도 축소가 되도록 12.5% 아래도 둔다.
+    constexpr double kZoomLevels[] = { 0.02, 0.03, 0.05, 0.08, 0.125, 0.25, 0.5, 0.75,
+                                       1.0,  2.0,  3.0,  4.0,  6.0,   8.0,  12.0, 16.0 };
     constexpr int kMaxCanvasDimension = 30000;
     constexpr UINT kTextEditId = 100;
 
@@ -49,6 +53,28 @@ namespace
         if (std::abs(scaled - 1.0) < 1e-6) // 1.1^n · 1.1^-n의 부동소수 오차로 100%가 99.99…%가 되지 않게
             scaled = 1.0;
         return scaled;
+    }
+
+    // 현재 배율보다 큰(작은) 첫 단계. 휠이나 '창에 맞추기'로 137%처럼 표에 없는 배율이어도 다음 단계로 간다.
+    // 비교는 상대 오차로 해서, 계산 오차로 표의 값과 거의 같은 배율(예: 0.99999999)에서 같은 값에 걸리지 않게 한다.
+    double NextZoomLevel(double zoom)
+    {
+        for (const double level : kZoomLevels)
+        {
+            if (level > zoom * (1.0 + 1e-6))
+                return level;
+        }
+        return zoom; // 이미 최대
+    }
+
+    double PreviousZoomLevel(double zoom)
+    {
+        for (auto it = std::rbegin(kZoomLevels); it != std::rend(kZoomLevels); ++it)
+        {
+            if (*it < zoom * (1.0 - 1e-6))
+                return *it;
+        }
+        return zoom; // 이미 최소
     }
 
     void DrawDottedRect(CDC& dc, const CRect& rect)
@@ -286,12 +312,12 @@ void CCanvasView::ZoomTo(double zoom)
 
 void CCanvasView::ZoomIn()
 {
-    ZoomTo(ScaleZoom(m_zoom, 1.0));
+    ZoomTo(NextZoomLevel(m_zoom));
 }
 
 void CCanvasView::ZoomOut()
 {
-    ZoomTo(ScaleZoom(m_zoom, -1.0));
+    ZoomTo(PreviousZoomLevel(m_zoom));
 }
 
 void CCanvasView::ZoomToFit()
