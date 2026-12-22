@@ -1,0 +1,3 @@
+- [Commit message format](commit-message-format.md) — Korean `feat:`/`fix:` style like M1~M3, not English
+- [Scope discipline](scope-discipline.md) — don't extend requested changes to sibling features unasked
+- [UI test real input](ui-test-real-input.md) — check foreground + target pid before any real click/key

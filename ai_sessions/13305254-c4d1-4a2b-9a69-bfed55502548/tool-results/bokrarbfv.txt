@@ -1,0 +1,533 @@
+null 배열에 대한 인덱스를 만들 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:70 문자:1
++ $hist = (Get-AppDialogs)[0][0]
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : NullArray
+ 
+"SetWindowPos"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:71 문자:1
++ [void][WS]::SetWindowPos($hist, [IntPtr]1, 1060, 520, 0, 0, 0x11)
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 배열에 대한 인덱스를 만들 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:74 문자:1
++ $dlg = ((Get-AppDialogs) | Where-Object { $_[0] -ne $hist })[0][0]
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : NullArray
+ 
+"SetWindowPos"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:75 문자:1
++ [void][WS]::SetWindowPos($dlg, [IntPtr]1, 1060, 200, 0, 0, 0x11)
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+"FindWindowEx"에 대해 값이 ""인 "p" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:42 문자:11
++   while (($c = [WS]::FindWindowEx($parent, $c, $null, $null)) -ne [In ...
++           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+otsu checkbox: 0
+"GetWindowRect"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:46 문자:62
++ ... $r = New-Object WS+RECT; [void][WS]::GetWindowRect($w, [ref]$r); $r }
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+"GetWindowRect"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:46 문자:62
++ ... $r = New-Object WS+RECT; [void][WS]::GetWindowRect($w, [ref]$r); $r }
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:10
++   $out = New-Object Drawing.Bitmap ($R - $L), ($B - $T); $og = [Drawi ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "값은 null일 수 없습니다.
+매개 변수 이름: image"
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:58
++ ... R - $L), ($B - $T); $og = [Drawing.Graphics]::FromImage($out); $og.Cl ...
++                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentNullException
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:101
++ ... Drawing.Graphics]::FromImage($out); $og.Clear([Drawing.Color]::White)
++                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:27
++ ... s[$i]; $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T); $ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:83
++ ...  $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $d = $ ...
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentException
+ 
+"PrintWindow"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:141
++ ...  $d = $g.GetHdc(); [void][WS]::PrintWindow($hwnds[$i], $d, 2); $g.Rel ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:27
++ ... s[$i]; $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T); $ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:83
++ ...  $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $d = $ ...
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentException
+ 
+"PrintWindow"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:141
++ ...  $d = $g.GetHdc(); [void][WS]::PrintWindow($hwnds[$i], $d, 2); $g.Rel ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:3
++   $out.Save((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+[WS+RECT]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:63
++ ... ave((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - ...
++                                                           ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+[System.Drawing.Bitmap]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:74
++ ... oin-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - $T))"
++                                                                ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+saved screenshot_threshold (x)
+"SendMessage"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:79 문자:1
++ [void][WS]::SendMessage($dlg, 0x111, [IntPtr]1, [IntPtr]0); Start-Sle ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+"GetWindowRect"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:46 문자:62
++ ... $r = New-Object WS+RECT; [void][WS]::GetWindowRect($w, [ref]$r); $r }
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:10
++   $out = New-Object Drawing.Bitmap ($R - $L), ($B - $T); $og = [Drawi ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "값은 null일 수 없습니다.
+매개 변수 이름: image"
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:58
++ ... R - $L), ($B - $T); $og = [Drawing.Graphics]::FromImage($out); $og.Cl ...
++                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentNullException
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:101
++ ... Drawing.Graphics]::FromImage($out); $og.Clear([Drawing.Color]::White)
++                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:27
++ ... s[$i]; $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T); $ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:83
++ ...  $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $d = $ ...
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentException
+ 
+"PrintWindow"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:141
++ ...  $d = $g.GetHdc(); [void][WS]::PrintWindow($hwnds[$i], $d, 2); $g.Rel ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:3
++   $out.Save((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+[WS+RECT]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:63
++ ... ave((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - ...
++                                                           ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+[System.Drawing.Bitmap]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:74
++ ... oin-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - $T))"
++                                                                ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+saved screenshot_threshold_applied (x)
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:10
++   $out = New-Object Drawing.Bitmap ($R - $L), ($B - $T); $og = [Drawi ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "값은 null일 수 없습니다.
+매개 변수 이름: image"
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:58
++ ... R - $L), ($B - $T); $og = [Drawing.Graphics]::FromImage($out); $og.Cl ...
++                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentNullException
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:101
++ ... Drawing.Graphics]::FromImage($out); $og.Clear([Drawing.Color]::White)
++                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:3
++   $out.Save((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+[WS+RECT]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:63
++ ... ave((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - ...
++                                                           ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+[System.Drawing.Bitmap]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:74
++ ... oin-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - $T))"
++                                                                ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+saved screenshot_sobel_roi (x)
+null 배열에 대한 인덱스를 만들 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:92 문자:1
++ $pipe = ((Get-AppDialogs) | Where-Object { $_[0] -ne $hist })[0][0]
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : NullArray
+ 
+"SetWindowPos"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:93 문자:1
++ [void][WS]::SetWindowPos($pipe, [IntPtr]1, 900, 160, 0, 0, 0x11); Sta ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+"GetWindowRect"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:46 문자:62
++ ... $r = New-Object WS+RECT; [void][WS]::GetWindowRect($w, [ref]$r); $r }
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:10
++   $out = New-Object Drawing.Bitmap ($R - $L), ($B - $T); $og = [Drawi ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "값은 null일 수 없습니다.
+매개 변수 이름: image"
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:58
++ ... R - $L), ($B - $T); $og = [Drawing.Graphics]::FromImage($out); $og.Cl ...
++                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentNullException
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:101
++ ... Drawing.Graphics]::FromImage($out); $og.Clear([Drawing.Color]::White)
++                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:27
++ ... s[$i]; $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T); $ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:83
++ ...  $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $d = $ ...
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentException
+ 
+"PrintWindow"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:141
++ ...  $d = $g.GetHdc(); [void][WS]::PrintWindow($hwnds[$i], $d, 2); $g.Rel ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:3
++   $out.Save((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+[WS+RECT]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:63
++ ... ave((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - ...
++                                                           ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+[System.Drawing.Bitmap]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:74
++ ... oin-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - $T))"
++                                                                ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+saved screenshot_pipeline (x)
+"SendMessage"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:95 문자:1
++ [void][WS]::SendMessage($pipe, 0x111, [IntPtr]2, [IntPtr]0); Start-Sl ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 배열에 대한 인덱스를 만들 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:99 문자:1
++ $bench = ((Get-AppDialogs) | Where-Object { $_[0] -ne $hist })[0][0]
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : NullArray
+ 
+"GetWindowRect"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으
+로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:46 문자:62
++ ... $r = New-Object WS+RECT; [void][WS]::GetWindowRect($w, [ref]$r); $r }
++                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:10
++   $out = New-Object Drawing.Bitmap ($R - $L), ($B - $T); $og = [Drawi ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"1"개의 인수가 있는 "FromImage"을(를) 호출하는 동안 예외가 발생했습니다. "값은 null일 수 없습니다.
+매개 변수 이름: image"
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:58
++ ... R - $L), ($B - $T); $og = [Drawing.Graphics]::FromImage($out); $og.Cl ...
++                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentNullException
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:49 문자:101
++ ... Drawing.Graphics]::FromImage($out); $og.Clear([Drawing.Color]::White)
++                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+New-Object : "2"개의 인수가 있는 ".ctor"을(를) 호출하는 동안 예외가 발생했습니다. "매개 변수가 잘못되었습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:27
++ ... s[$i]; $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T); $ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [New-Object], MethodInvocationException
+    + FullyQualifiedErrorId : ConstructorInvokedThrowException,Microsoft.PowerShell.Commands.NewObjectCommand
+ 
+"FromImage"에 대해 값이 "0"인 "image" 인수를 "System.Drawing.Image" 유형으로 변환할 수 없습니다: ""System.String" 유형
+의 "0" 값을 "System.Drawing.Image" 유형으로 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:83
++ ...  $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $d = $ ...
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:123
++ ... .T); $g = [Drawing.Graphics]::FromImage($b); $d = $g.GetHdc(); [void] ...
++                                                  ~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+"PrintWindow"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:141
++ ...  $d = $g.GetHdc(); [void][WS]::PrintWindow($hwnds[$i], $d, 2); $g.Rel ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:51 문자:185
++ ... tHdc(); [void][WS]::PrintWindow($hwnds[$i], $d, 2); $g.ReleaseHdc($d)
++                                                         ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:5
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+[System.Double]에 이름이 'Dispose'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:52 문자:46
++     $og.DrawImage($b, $r.L - $L, $r.T - $T); $b.Dispose()
++                                              ~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+null 값 식에서 메서드를 호출할 수 없습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:3
++   $out.Save((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+[WS+RECT]에 이름이 'op_Subtraction'인 메서드가 없으므로 메서드를 호출하지 못했습니다.
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:54 문자:63
++ ... ave((Join-Path $OutDir "$name.png")); "saved $name ($($R - $L)x$($B - ...
++                                                           ~~~~~~~
+    + CategoryInfo          : InvalidOperation: (op_Subtraction:String) [], RuntimeException
+    + FullyQualifiedErrorId : MethodNotFound
+ 
+saved screenshot_benchmark (x0)
+"SendMessage"에 대해 값이 ""인 "h" 인수를 "System.IntPtr" 유형으로 변환할 수 없습니다: "null을 "System.IntPtr" 유형으로
+ 변환할 수 없습니다."
+위치 C:\Users\hyuni\AppData\Local\Temp\claude\s\771125637295\scratchpad\shots.ps1:101 문자:1
++ [void][WS]::SendMessage($bench, 0x111, [IntPtr]2, [IntPtr]0)
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodException
+    + FullyQualifiedErrorId : MethodArgumentConversionInvalidCastArgument
+ 
